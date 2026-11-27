@@ -1,12 +1,15 @@
 """Checks against a real HAPI server. Run with: docker compose up -d && pytest -m integration"""
 
+import json
 import os
 
 import httpx
 import pytest
 
-from nightglass.fhir.builders import SYNTH_ID
-from nightglass.fhir.client import HEADERS, FhirClient
+from nightglass import pipeline
+from nightglass.config import load_site
+from nightglass.fhir.builders import SYNTH_ID, TAG_CODE, TAG_SYSTEM
+from nightglass.fhir.client import HEADERS, FhirClient, FhirError
 from nightglass.fhir.loader import load
 from nightglass.fhir.reader import read_roster
 from nightglass.quality import assess
@@ -45,10 +48,42 @@ def test_gate_reads_server_data_the_same_way(stored):
     assert outcomes(assess(roster, READINGS, as_of_for(DEMO, TZ), TZ)) == EXPECTED
 
 
+def test_pipeline_writes_tasks_once(stored):
+    """Two runs on a real server: one open task per problem, and the second changes nothing."""
+    site, as_of = load_site(DEMO.site), as_of_for(DEMO, TZ)
+    with FhirClient(BASE_URL) as client:
+        pipeline.run(client, site, as_of, READINGS)
+        tasks = client.search("Task", {"_tag": f"{TAG_SYSTEM}|{TAG_CODE}"})
+        second = pipeline.run(client, site, as_of, READINGS)
+        again = client.search("Task", {"_tag": f"{TAG_SYSTEM}|{TAG_CODE}"})
+    actions = [e["task"]["action"] for e in second["residents"] if e["task"]]
+    assert actions == ["unchanged"] * 6
+    assert len(tasks) == 6
+    assert json.dumps(again, sort_keys=True) == json.dumps(tasks, sort_keys=True)
+
+
+def test_an_open_task_is_updated_on_a_real_server(stored):
+    """A version-checked update, which the fake server only imitates."""
+    with FhirClient(BASE_URL) as client:
+        task = client.search("Task", {"_tag": f"{TAG_SYSTEM}|{TAG_CODE}"})[0]
+        client.update({**task, "status": "accepted"})
+        with pytest.raises(FhirError):  # `task` still carries the old version
+            client.update({**task, "status": "completed"})
+        client.update({**client.search("Task", {"_id": task["id"]})[0], "status": "requested"})
+
+
 def test_resources_pass_server_validation(stored):
+    """Everything Nightglass writes, including what a pipeline run adds."""
+    with FhirClient(BASE_URL) as client:
+        pipeline.run(client, load_site(DEMO.site), as_of_for(DEMO, TZ), READINGS)
+        written = [
+            resource
+            for kind in ("Observation", "RiskAssessment", "Task")
+            for resource in client.search(kind, {"_tag": f"{TAG_SYSTEM}|{TAG_CODE}"})
+        ]
     problems = []
     with httpx.Client(headers=HEADERS, timeout=60) as http:
-        for resource in stored:
+        for resource in [*stored, *written]:
             outcome = http.post(
                 f"{BASE_URL}/{resource['resourceType']}/$validate", json=resource
             ).json()

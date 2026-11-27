@@ -53,6 +53,36 @@
   labels, so a note cannot whitelist a diagnosis or a number. Condition names are in
   labels, as the spec intends.
 
+## Handoff (M5)
+
+- **The model only rewords.** It sees the fact bundle and nothing else, and its output
+  is thrown away unless every check passes.
+- **V9 rejects reassurance and negation.** A handoff exists because something needs a
+  look, so "stable" is never right, and word checks cannot tell "risen" from "not
+  risen". A false rejection costs one retry and then a correct template.
+- **Plain characters only.** Look-alike letters and invisible characters would slip past
+  word patterns; a line break could forge a section of the task note.
+- **The template passes the same verifier** at run time. If it ever fails, the run stops.
+- **Limitations are written by code**, so a model cannot omit or soften them.
+- **Structured outputs, no temperature, low effort.** The task is short rewording.
+- **Server-side refusal fallback is on** (`fallbacks="default"`). A declined request may
+  be answered by another model; the served model is recorded with every draft.
+- **Replay drafts are hand-written** and labelled as such on the task and in the viewer.
+
+## Routing (M4)
+
+- **Decisions are separate from writes.** `routing.plan` is a pure function, which makes
+  every dedupe rule easy to test.
+- **Any unfinished status counts as open**, so a task someone put on hold is not
+  duplicated. Any finished one covering the same night blocks a repeat.
+- **Updates are version-checked.** If a nurse changed the task during a run, the run
+  fails instead of overwriting them.
+- **The handoff is generated only when a task will be written**, so reruns cost nothing.
+- **Derived Observations are keyed on their value.** Corrected data creates a new one,
+  so an old claim never points at a changed number.
+- **A failed write stops the run** with no report. Rerunning finishes the job.
+- **Run reports use synthetic ids only**, and never the record number.
+
 ## Gaps found after the first spec, now covered
 
 - **DQ11 unassigned device.** Scoring one person on another's breathing is the worst

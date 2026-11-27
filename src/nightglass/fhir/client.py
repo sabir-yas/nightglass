@@ -59,6 +59,14 @@ class FhirClient:
             return f"{resource_type}/{body['id']}", response.status_code == 201
         raise FhirError(f"POST {resource_type} returned no resource id")
 
+    def update(self, resource: dict) -> dict:
+        """Replace a resource. Fails if someone else changed it since it was read."""
+        url = f"{self.base_url}/{resource['resourceType']}/{resource['id']}"
+        headers = {"Prefer": "return=representation"}
+        if version := resource.get("meta", {}).get("versionId"):
+            headers["If-Match"] = f'W/"{version}"'
+        return self._send("PUT", url, json=resource, headers=headers).json()
+
     def search(self, resource_type: str, params: dict[str, str]) -> list[dict]:
         """All matching resources, following paging links."""
         url = f"{self.base_url}/{resource_type}"

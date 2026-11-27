@@ -78,6 +78,17 @@ def read_roster(client: FhirClient) -> Roster:
                             _ref(observation),
                         )
                     )
+        active_conditions = sorted(
+            (c["code"]["text"], _ref(c))
+            for c in conditions.get(ref, [])
+            if _has_code(c.get("clinicalStatus", {}), builders.CLINICAL, "active")
+        )
+        comfort = [
+            _ref(flag)
+            for flag in flags.get(ref, [])
+            if flag["status"] == "active"
+            and _has_code(flag["code"], builders.CODES, builders.COMFORT_CARE)
+        ]
         residents.append(
             Resident(
                 ref=ref,
@@ -87,18 +98,10 @@ def read_roster(client: FhirClient) -> Roster:
                 family=name.get("family", ""),
                 birth_date=patient.get("birthDate", ""),
                 active=any(stay["status"] == "in-progress" for stay in stays.get(ref, [])),
-                conditions=tuple(
-                    sorted(
-                        c["code"]["text"]
-                        for c in conditions.get(ref, [])
-                        if _has_code(c.get("clinicalStatus", {}), builders.CLINICAL, "active")
-                    )
-                ),
-                comfort_care=any(
-                    flag["status"] == "active"
-                    and _has_code(flag["code"], builders.CODES, builders.COMFORT_CARE)
-                    for flag in flags.get(ref, [])
-                ),
+                conditions=tuple(text for text, _ in active_conditions),
+                condition_sources=tuple(source for _, source in active_conditions),
+                comfort_care=bool(comfort),
+                comfort_care_source=comfort[0] if comfort else None,
                 notes=tuple(sorted(notes, key=lambda n: n.written)),
                 vitals=tuple(sorted(vitals, key=lambda v: v.taken)),
             )

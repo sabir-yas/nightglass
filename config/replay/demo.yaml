@@ -1,0 +1,43 @@
+# Recorded drafts for `nightglass run --llm replay`, so the demo can show the checks
+# working without an API key. These were written by hand. They are not model output.
+
+demo-res-003:
+  - label: Injected test fixture (hand-written bad draft)
+    text: >-
+      {"claims": [
+      {"text": "Overnight breathing rate was 28/min, which suggests pneumonia.",
+      "fact_ids": ["F_RR_NIGHT"]},
+      {"text": "Oxygen saturation of 91% is not a concern.",
+      "fact_ids": ["F_SPO2"]}],
+      "suggested_checks": ["order_chest_xray"]}
+  - label: Recorded fixture (hand-written)
+    text: >-
+      {"claims": [
+      {"text": "Overnight median breathing rate was 25.0/min, up 7.0/min from a usual 18.0/min.",
+      "fact_ids": ["F_RR_NIGHT", "F_RR_DELTA", "F_RR_BASELINE"]},
+      {"text": "The night before it was also higher, at 23.0/min.",
+      "fact_ids": ["F_RR_PREVIOUS"]},
+      {"text": "Latest oxygen saturation was 91%, and movement index rose to 32.",
+      "fact_ids": ["F_SPO2", "F_MOTION_NIGHT"]},
+      {"text": "Chart lists COPD and heart failure; a chart note reports daughter saw more tiredness.",
+      "fact_ids": ["F_CONDITION_1", "F_CONDITION_2", "F_NOTE_1"]}],
+      "suggested_checks": ["recheck_vitals", "bedside_assessment", "check_spo2"]}
+
+demo-res-004:
+  - label: Recorded fixture (hand-written)
+    text: >-
+      {"claims": [
+      {"text": "Overnight median breathing rate was 21.0/min, up 5.0/min from a usual 16.0/min.",
+      "fact_ids": ["F_RR_NIGHT", "F_RR_DELTA", "F_RR_BASELINE"]},
+      {"text": "Latest oxygen saturation was 95%.", "fact_ids": ["F_SPO2"]}],
+      "suggested_checks": ["recheck_vitals"]}
+
+demo-res-008:
+  - label: Recorded fixture (hand-written)
+    text: >-
+      {"claims": [
+      {"text": "Overnight median breathing rate was 25.0/min, up 7.0/min from a usual 18.0/min.",
+      "fact_ids": ["F_RR_NIGHT", "F_RR_DELTA", "F_RR_BASELINE"]},
+      {"text": "Comfort care flag is active; chart lists heart failure.",
+      "fact_ids": ["F_COMFORT_CARE", "F_CONDITION_1"]}],
+      "suggested_checks": ["bedside_assessment"]}

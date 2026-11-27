@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 *.egg-info/
 data/generated/
+data/runs/
 
 # private planning notes
 KICKOFF.md

@@ -129,6 +129,118 @@ def vital(key: str, subject: str, kind: str, value: float, unit: str, taken: dat
     )
 
 
+NIGHTLY = {
+    "rr": (LOINC, "9279-1", "Respiratory rate", "/min", "Median of valid overnight minutes"),
+    "motion": (CODES, "motion-index", "Movement index", "{index}", "Mean of valid minutes"),
+}
+
+
+def nightly(
+    key: str,
+    subject: str,
+    kind: str,
+    value: float,
+    start: datetime,
+    end: datetime,
+    derived_from: tuple[str, ...] = (),
+) -> dict:
+    """A value computed from sensor minutes, so a handoff claim has something to cite."""
+    system, code, display, unit, method = NIGHTLY[kind]
+    resource = _base(
+        "Observation",
+        key,
+        status="final",
+        category=[
+            _concept("http://terminology.hl7.org/CodeSystem/observation-category", "vital-signs")
+        ],
+        code=_concept(system, code, display),
+        subject={"reference": subject},
+        effectivePeriod=_period(start, end),
+        method={"text": method},
+        valueQuantity={"value": value, "unit": unit, "system": UCUM, "code": unit},
+    )
+    if derived_from:
+        resource["derivedFrom"] = [{"reference": ref} for ref in derived_from]
+    return resource
+
+
+def risk_assessment(
+    key: str,
+    subject: str,
+    occurred: datetime,
+    band: str,
+    points: int,
+    rules: tuple[str, ...],
+    basis: tuple[str, ...],
+    disclaimer: str,
+) -> dict:
+    resource = _base(
+        "RiskAssessment",
+        key,
+        status="final",
+        subject={"reference": subject},
+        occurrenceDateTime=occurred.isoformat(),
+        method={"text": f"Demo rules R1-R6. {disclaimer}"},
+        prediction=[
+            {
+                "outcome": {"text": f"Demo band: {band} (score {points})"},
+                "rationale": f"Rules fired: {', '.join(rules) or 'none'}",
+            }
+        ],
+        note=[{"text": disclaimer}],
+    )
+    if basis:
+        resource["basis"] = [{"reference": ref} for ref in basis]
+    return resource
+
+
+TASK_ID = "urn:nightglass:task"  # unique per task
+TASK_KEY = "urn:nightglass:task-key"  # shared by tasks about the same thing
+NIGHT_DATE = "night-date"
+
+
+def night_input(night: date) -> dict:
+    return {"type": _concept(CODES, NIGHT_DATE), "valueDate": night.isoformat()}
+
+
+def task(
+    task_id: str,
+    task_key: str,
+    kind: str,
+    subject: str | None,
+    focus: str | None,
+    owner: str,
+    priority: str,
+    description: str,
+    note: str,
+    night: date,
+    written: datetime,
+) -> dict:
+    resource = _base(
+        "Task",
+        task_id,
+        status="requested",
+        intent="order",
+        priority=priority,
+        code=_concept(CODES, kind),
+        description=description,
+        authoredOn=written.isoformat(),
+        lastModified=written.isoformat(),
+        owner={"display": owner},
+        note=[{"time": written.isoformat(), "text": note}],
+        input=[night_input(night)],
+    )
+    resource["identifier"] += [
+        {"system": TASK_ID, "value": task_id},
+        {"system": TASK_KEY, "value": task_key},
+    ]
+    if subject:
+        resource["for"] = {"reference": subject}
+    if focus:
+        resource["focus"] = {"reference": focus}
+    return resource
+
+
 def chart_note(key: str, subject: str, text: str, written: datetime) -> dict:
     return _base(
         "Observation",

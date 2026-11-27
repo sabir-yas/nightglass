@@ -1,0 +1,94 @@
+# Inputs and expected results for W01-W06 are from docs/EVALS.md. Do not edit an
+# expected value to make a test pass.
+#
+# Each step is one run against the same server. `days_later` moves the night forward,
+# `complete_tasks` marks every stored task completed before the run.
+
+- id: W01
+  title: comfort care changes the owner
+  residents: [{comfort_care: true, baseline: {rr: 18.0}, tonight: {rr: 25.0}}]
+  steps:
+    - expect: {band: escalate, task: risk, action: create, owner: Hospice Liaison, priority: routine}
+
+- id: W02
+  title: the same run twice
+  residents: [{tonight: {rr: 21.0}}]
+  steps:
+    - expect: {action: create, tasks: 1, notes: 1, llm_call: true}
+    - expect: {action: unchanged, tasks: 1, notes: 1, same_task: true, llm_call: false}
+
+- id: W03
+  title: watch one night, escalate the next
+  steps:
+    - residents: [{baseline: {rr: 18.0}, tonight: {rr: 22.0}}]
+      expect: {band: watch, action: create, priority: routine}
+    - days_later: 1
+      residents: [{baseline: {rr: 18.0}, previous: {rr: 22.0}, tonight: {rr: 25.0}}]
+      expect: {action: update, same_task: true, priority: urgent, owner: Charge Nurse, notes: 2, tasks: 1}
+
+- id: W04
+  title: a completed task, then a new night
+  steps:
+    - residents: [{tonight: {rr: 21.0}}]
+      expect: {action: create, tasks: 1}
+    - days_later: 1
+      complete_tasks: true
+      residents: [{previous: {rr: 21.0}, tonight: {rr: 21.0}}]
+      expect: {action: create, same_task: false, tasks: 2}
+
+- id: W05
+  title: site B routes a watch differently
+  residents: [{tonight: {rr: 21.0}}]
+  steps:
+    - site: site_b
+      expect: {band: watch, owner: Charge Nurse}
+
+- id: W06
+  title: FHIR server unreachable
+  unreachable: true
+  expect: {exit_code: 1, error: cannot reach FHIR server, reports: 0}
+
+# Added to cover gaps in the first spec (see "Added cases" in docs/EVALS.md).
+
+- id: W07
+  added: true
+  title: bad data two nights running stays one task
+  steps:
+    - residents: [{tonight: {coverage: 0.3}}]
+      expect: {task: data-quality, action: create, tasks: 1, llm_call: false}
+    - days_later: 1
+      residents: [{tonight: {coverage: 0.3}}]
+      expect: {task: data-quality, action: update, same_task: true, notes: 2, tasks: 1}
+
+- id: W08
+  added: true
+  title: a shared record number gives each patient their own task
+  residents: [{mrn: NG-9000}, {mrn: NG-9000}]
+  steps:
+    - expect: {task: data-quality, action: create, tasks: 2}
+
+- id: W09
+  added: true
+  title: comfort care does not move a data problem away from its owner
+  residents: [{comfort_care: true, tonight: {coverage: 0.3}}]
+  steps:
+    - expect: {task: data-quality, owner: Facility IT}
+
+- id: W10
+  added: true
+  title: rerunning a night whose task was completed creates nothing
+  residents: [{tonight: {rr: 21.0}}]
+  steps:
+    - expect: {action: create}
+    - complete_tasks: true
+      expect: {action: unchanged, tasks: 1, llm_call: false}
+
+- id: W11
+  added: true
+  title: priority and owner are never lowered
+  steps:
+    - residents: [{baseline: {rr: 18.0}, tonight: {rr: 25.0}}]
+      expect: {band: escalate, priority: urgent, owner: Charge Nurse}
+    - days_later: 1
+      residents: [{baseline: {rr: 18.0}, previous: {rr: 25.0}, tonight: {rr: 22.0}, history_rr: [18, 18, 18, 18, 18, 18, 18]}]
+      expect: {action: update, priority: urgent, owner: Charge Nurse, notes: 2, tasks: 1}

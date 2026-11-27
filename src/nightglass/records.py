@@ -46,6 +46,8 @@ class Resident:
     comfort_care: bool
     notes: tuple[Note, ...]
     vitals: tuple[Vital, ...]
+    condition_sources: tuple[str, ...] = ()  # same order as `conditions`
+    comfort_care_source: str | None = None
 
 
 @dataclass(frozen=True)

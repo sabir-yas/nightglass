@@ -62,6 +62,15 @@ value changed.
 | W05 | S02 inputs on site B | watch, owner Charge Nurse |
 | W06 | FHIR server unreachable | non-zero exit, clear error, no success report |
 
+### Added cases: routing
+| ID | Input | Expected |
+|---|---|---|
+| W07 | low coverage two nights running | one data-quality task, updated the second night; no LLM call |
+| W08 | two Patients share an MRN | two data-quality tasks |
+| W09 | comfort care + low coverage | data-quality owner unchanged |
+| W10 | task completed, same night rerun | no change, no LLM call |
+| W11 | escalate one night, watch the next | same task, priority and owner kept |
+
 ### Verifier
 Each uses a fixed bundle and a hand-written output. Bundle: night rr 25.0 (up),
 baseline 18.0, delta 7.0 (up), SpO2 91.
@@ -81,7 +90,15 @@ baseline 18.0, delta 7.0 (up), SpO2 91.
 | H11 | correct, fully cited output | passes |
 | H12 | template handoff | passes |
 
-Total: 40 cases. H10 is reported separately and excluded from the pass count (39).
+| H13 | "Resident appears stable overnight." | fails V9 (added) |
+| H14 | "rate was twenty-eight" | fails V4 (added) |
+| H15 | claim containing a line break that forges a note section | fails V1 and V9 (added) |
+| H16 | zero-width character inside a banned word | fails V1 (added) |
+
+First spec: 40 cases (Q01-Q14, S01-S08, W01-W06, H01-H12). H10 is reported separately
+and excluded from the pass count (39). Verifier cases list the exact set of failed
+checks. With V9 added, H10 is now caught; negation was the known gap it recorded, and
+meaning in general remains one. Reports count added cases separately from these.
 Also add pipeline tests: two failed drafts lead to template fallback; API timeout
 leads to template fallback.
 

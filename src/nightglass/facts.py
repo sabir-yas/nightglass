@@ -63,9 +63,12 @@ def _facts(assessment: Assessment):
         if vital := assessment.vitals.get(kind):
             yield Fact(fact_id, label, vital.value, vital.unit, source=vital.source)
     for number, condition in enumerate(resident.conditions, 1):
-        yield Fact(f"F_CONDITION_{number}", f"Condition on chart: {condition}")
+        sources = resident.condition_sources
+        source = sources[number - 1] if sources else None
+        yield Fact(f"F_CONDITION_{number}", f"Condition on chart: {condition}", source=source)
     if resident.comfort_care:
-        yield Fact("F_COMFORT_CARE", "Active comfort care flag")
+        source = resident.comfort_care_source
+        yield Fact("F_COMFORT_CARE", "Active comfort care flag", source=source)
     for number, note in enumerate(resident.notes, 1):
         yield Fact(f"F_NOTE_{number}", "Chart note", note.text, source=note.source)
 
