@@ -83,6 +83,16 @@
 - **A failed write stops the run** with no report. Rerunning finishes the job.
 - **Run reports use synthetic ids only**, and never the record number.
 
+## Evaluation (M6)
+
+- **Cases run the shipped pipeline** against the fake server; only the network is faked.
+- **A crashing case is a failed case** in the report, never a lost report.
+- **The commit hash is marked** when the source differs from it.
+- **Live runs refuse to overwrite labels** in `review.csv`, checked before any spend.
+- **A wrong key or model stops the run.** Timeouts and refusals are results and are
+  reported.
+- **Unknown model prices are not guessed.**
+
 ## Gaps found after the first spec, now covered
 
 - **DQ11 unassigned device.** Scoring one person on another's breathing is the worst

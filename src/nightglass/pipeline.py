@@ -234,7 +234,7 @@ def _resident(
     def write_note() -> str:
         # Only now, when something will be written, is a handoff worth generating.
         handoff = compose(Bundle(resident.key, facts), llm)
-        entry["handoff"] = asdict(handoff)
+        entry["handoff"] = asdict(handoff) | {"draft": handoff.draft.model_dump(mode="json")}
         return notes.risk_note(run_.night, assessment, scored, handoff)
 
     entry["task"] = run_.task(

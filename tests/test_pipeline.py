@@ -60,6 +60,15 @@ def test_demo_run_tells_the_story(server):
     assert len(stored(server, "RiskAssessment")) == 5  # every scored resident, no blocked one
 
 
+def test_the_report_is_plain_json(server):
+    """No object may slip into the report as its Python string form."""
+    report = execute(server, ReplayClient.from_file(cli.REPLAY_DIR / "demo.yaml"))
+    loaded = json.loads(json.dumps(report))
+    handoff = by_key(loaded)["res-003"]["handoff"]
+    assert handoff["draft"]["claims"][0]["fact_ids"][0] == "F_RR_NIGHT"
+    assert handoff["attempts"][0]["failures"][0]["id"] == "V4"
+
+
 def test_every_task_says_it_is_not_clinically_validated(server):
     execute(server)
     for task in stored(server, "Task"):

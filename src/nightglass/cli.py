@@ -104,7 +104,7 @@ def write_report(report: dict, directory: Path, as_of: datetime) -> Path:
     number = 1
     while (path := directory / f"{stem}_{number:03}.json").exists():
         number += 1
-    path.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return path
 
 
@@ -192,11 +192,29 @@ def run(
 @app.command("eval")
 def evaluate(
     out: Annotated[Path | None, typer.Option(help="Where the report goes.")] = None,
+    live: Annotated[bool, typer.Option("--live", help="Call the model. Costs money.")] = False,
+    review: Annotated[bool, typer.Option("--review", help="Summarize review.csv.")] = False,
 ):
     """Run every deterministic case offline and write a report. No API key needed."""
     # Imported here: the harness drives this command line itself.
+    from nightglass.evaluation import live as live_eval
     from nightglass.evaluation import report
     from nightglass.evaluation.harness import run_all
+
+    if review:
+        typer.echo(live_eval.review_summary(out or report.REPORT_DIR))
+        return
+    if live:
+        model = live_client()
+        count = len(live_eval.plan())
+        typer.echo(f"{count} runs on {model.model}, at most {2 * count} requests")
+        try:
+            path = live_eval.run(model, datetime.now(UTC), out or report.REPORT_DIR, typer.echo)
+        except RuntimeError as error:
+            raise fail(str(error)) from error
+        typer.echo(f"report: {path}")
+        typer.echo("label the claims in review.csv, then: nightglass eval --review")
+        return
 
     results = run_all()
     path = report.write(results, datetime.now(UTC), out or report.REPORT_DIR)
