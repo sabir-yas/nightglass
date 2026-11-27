@@ -26,3 +26,24 @@
   scenario.
 - **Chart notes are `Observation.valueString`** with code `chart-note`.
 - **`class` on Encounter is `IMP`** (inpatient), a required R4 field.
+
+## Quality gate (M2)
+
+- **Cases run the real path offline:** scenario, resources, fake FHIR, reader, gate.
+- **An offset-less timestamp is charged to the night its wall clock suggests**, and to
+  tonight otherwise, so one old bad row does not degrade every later run.
+- **Coverage counts distinct minutes.** Duplicated uploads cannot inflate it.
+- **A prior night is any night with readings.** The baseline takes the 7 most recent
+  usable ones; there is no age limit.
+- **Identity matching ignores case and surrounding spaces**, which is stricter.
+- **Motion outside 0-100 is left out of the motion mean** without discarding the minute.
+
+## Known gaps in the spec
+
+Not covered by DQ01-DQ10. Each would need a rule before real use.
+
+- Readings from a device not assigned to that resident are accepted.
+- Two different values for the same minute are not reported; the first is kept.
+- Oxygen saturation has no plausibility range or unit check.
+- A baseline can be arbitrarily old after a long absence of data.
+- Readings whose MRN matches no patient are listed by the gate but raise no task.

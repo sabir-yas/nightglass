@@ -48,6 +48,7 @@ class Resident(Strict):
     family: str
     birth_date: date
     device: str
+    earlier_device: str | None = None  # used before tonight, if the resident switched
     discharged: bool = False
     comfort_care: bool = False
     conditions: tuple[str, ...] = ()

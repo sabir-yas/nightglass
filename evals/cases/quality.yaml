@@ -1,0 +1,77 @@
+# Expected values are copied from docs/EVALS.md. Do not edit them to make a test pass.
+#
+# Defaults: site A, one resident, 7 clean prior nights of rr 16.0 and motion 20, tonight
+# the same, coverage 1.0, no spot vitals. `residents` lists only what differs, and the
+# expectation applies to every resident listed.
+
+- id: Q01
+  title: coverage 0.50
+  residents: [{tonight: {coverage: 0.50}}]
+  expect: {status: BLOCKED, checks: [DQ01], task: data-quality, llm_call: false}
+
+- id: Q02
+  title: coverage 0.70
+  residents: [{tonight: {coverage: 0.70}}]
+  expect: {status: DEGRADED, checks: [DQ02]}
+
+- id: Q03
+  title: coverage exactly 0.60 (288 minutes)
+  residents: [{tonight: {coverage: 0.60}}]
+  expect: {status: DEGRADED, checks: [DQ02], coverage: 0.60}
+
+- id: Q04
+  title: same rr for 45 minutes
+  residents: [{tonight: {flatline_minutes: 45}}]
+  expect: {status: BLOCKED, checks: [DQ03]}
+
+- id: Q05
+  title: 10% of rows rr 90, scattered, all minutes present
+  residents: [{tonight: {implausible_fraction: 0.10}}]
+  expect: {status: DEGRADED, checks: [DQ04], coverage: 0.90}
+
+- id: Q06
+  title: temperature 100.6 [degF]
+  residents: [{vitals: [{kind: temp, value: 100.6, unit: "[degF]"}]}]
+  expect: {status: PASS, checks: [], temp_c: 38.1, rules: [R6], score: 1, band: none}
+
+- id: Q07
+  title: temperature 100.6 labeled Cel
+  residents: [{vitals: [{kind: temp, value: 100.6, unit: Cel}]}]
+  expect: {status: DEGRADED, checks: [DQ05], temp_c: null, score: 0}
+
+- id: Q08
+  title: two patients share an MRN
+  residents: [{mrn: NG-9000}, {mrn: NG-9000}]
+  expect: {status: BLOCKED, checks: [DQ06]}
+
+- id: Q09
+  title: same name and birth date, different MRN
+  residents:
+    - {given: Quinn, family: Quince, birth_date: 1940-01-01}
+    - {given: Quinn, family: Quince, birth_date: 1940-01-01}
+  expect: {status: BLOCKED, checks: [DQ06]}
+
+- id: Q10
+  title: one device, two residents, overlapping
+  residents: [{device: dev-900}, {device: dev-900}]
+  expect: {status: BLOCKED, checks: [DQ07]}
+
+- id: Q11
+  title: readings for a discharged resident
+  residents: [{discharged: true}]
+  expect: {status: BLOCKED, checks: [DQ07]}
+
+- id: Q12
+  title: 2 baseline nights, tonight rr 25.0
+  residents: [{prior_nights: 2, tonight: {rr: 25.0}}]
+  expect: {status: DEGRADED, checks: [DQ08], rules: [R3], score: 2, band: watch}
+
+- id: Q13
+  title: only SpO2 is 88, 30 hours old
+  residents: [{vitals: [{kind: spo2, value: 88, unit: "%", hours_before: 30}]}]
+  expect: {status: PASS, checks: [DQ09], spo2: null, score: 0}
+
+- id: Q14
+  title: 5 rows timestamped after as_of
+  residents: [{tonight: {future_rows: 5}}]
+  expect: {status: DEGRADED, checks: [DQ10], rows_used: 480}

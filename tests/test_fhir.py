@@ -35,8 +35,8 @@ def test_references_point_at_server_ids():
         load(client, RESOURCES)
     uses = [r for r in fake.resources.values() if r["resourceType"] == "DeviceUseStatement"]
     assert all(use["subject"]["reference"] in fake.resources for use in uses)
-    # Two residents share one device in the demo.
-    assert len({use["device"]["reference"] for use in uses}) == len(uses) - 1
+    devices = [r for r in fake.resources.values() if r["resourceType"] == "Device"]
+    assert {use["device"]["reference"] for use in uses} == {f"Device/{d['id']}" for d in devices}
 
 
 def test_patients_sharing_an_mrn_stay_separate():

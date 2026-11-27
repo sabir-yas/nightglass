@@ -8,7 +8,9 @@ from datetime import date, datetime
 
 SYNTH_ID = "urn:nightglass:synth-id"
 MRN = "urn:nightglass:mrn"
+DEVICE_ID = "urn:nightglass:device-id"
 CODES = "urn:nightglass:codes"
+CLINICAL = "http://terminology.hl7.org/CodeSystem/condition-clinical"
 TAG_SYSTEM = "urn:nightglass"
 TAG_CODE = "synthetic"
 LOINC = "http://loinc.org"
@@ -56,8 +58,10 @@ def patient(key: str, mrn: str, given: str, family: str, birth_date: date) -> di
     return resource
 
 
-def device(key: str) -> dict:
-    return _base("Device", key, status="active")
+def device(key: str, device_id: str) -> dict:
+    resource = _base("Device", key, status="active")
+    resource["identifier"].append({"system": DEVICE_ID, "value": device_id})
+    return resource
 
 
 def encounter(key: str, subject: str, start: datetime, end: datetime | None) -> dict:
@@ -80,9 +84,7 @@ def condition(key: str, subject: str, text: str) -> dict:
     return _base(
         "Condition",
         key,
-        clinicalStatus=_concept(
-            "http://terminology.hl7.org/CodeSystem/condition-clinical", "active"
-        ),
+        clinicalStatus=_concept(CLINICAL, "active"),
         code={"text": text},
         subject={"reference": subject},
     )

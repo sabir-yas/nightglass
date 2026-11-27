@@ -26,6 +26,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # for the eval harness
 # Tests are offline by default. `pytest -m integration` needs the HAPI server.
 addopts = "-m 'not integration'"
 markers = ["integration: needs a running FHIR server"]

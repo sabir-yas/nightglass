@@ -91,8 +91,9 @@ def readings_for(scenario: Scenario, resident: Resident, tz: ZoneInfo) -> list[R
         morning = scenario.morning - timedelta(days=nights_ago)
         # String seeds are hashed deterministically, so each night is stable on its own.
         rng = random.Random(f"{scenario.seed}:{resident.id}:{morning}")
+        device = resident.earlier_device if nights_ago else None
         readings += night_readings(
-            rng, resident.night(nights_ago), morning, tz, resident.device, resident.mrn
+            rng, resident.night(nights_ago), morning, tz, device or resident.device, resident.mrn
         )
     return readings
 
@@ -101,7 +102,15 @@ def resources_for(scenario: Scenario, tz: ZoneInfo) -> list[dict]:
     """FHIR resources in creation order: anything referenced comes before its referrer."""
     as_of = as_of_for(scenario, tz).astimezone(UTC)
     admitted = as_of - timedelta(days=ADMITTED_DAYS_BEFORE)
-    devices = {r.device: builders.device(f"{scenario.name}-{r.device}") for r in scenario.residents}
+    # A resident who switched devices did so at noon before tonight.
+    switched = datetime.combine(scenario.morning - timedelta(days=1), time(12), tz)
+    device_ids = {
+        device_id
+        for r in scenario.residents
+        for device_id in (r.device, r.earlier_device)
+        if device_id
+    }
+    devices = [builders.device(f"{scenario.name}-{d}", d) for d in sorted(device_ids)]
     patients, rest = [], []
     for resident in scenario.residents:
         key = f"{scenario.name}-{resident.id}"
@@ -116,15 +125,17 @@ def resources_for(scenario: Scenario, tz: ZoneInfo) -> list[dict]:
             rest.append(builders.condition(f"{key}-condition-{number}", subject, text))
         if resident.comfort_care:
             rest.append(builders.comfort_care_flag(f"{key}-comfort-care", subject))
-        rest.append(
-            builders.device_use(
-                f"{key}-device-use",
-                subject,
-                f"Device/{scenario.name}-{resident.device}",
-                admitted,
-                None,
+        uses = [(resident.device, admitted, None)]
+        if resident.earlier_device:
+            uses = [
+                (resident.earlier_device, admitted, switched),
+                (resident.device, switched, None),
+            ]
+        for number, (device_id, start, end) in enumerate(uses, 1):
+            device_ref = f"Device/{scenario.name}-{device_id}"
+            rest.append(
+                builders.device_use(f"{key}-device-use-{number}", subject, device_ref, start, end)
             )
-        )
         for number, vital in enumerate(resident.vitals, 1):
             rest.append(
                 builders.vital(
@@ -142,7 +153,7 @@ def resources_for(scenario: Scenario, tz: ZoneInfo) -> list[dict]:
                     f"{key}-note", subject, resident.note, as_of - timedelta(hours=12)
                 )
             )
-    return patients + list(devices.values()) + rest
+    return patients + devices + rest
 
 
 def generate(scenario: Scenario, tz: ZoneInfo, out_dir: Path) -> tuple[Path, Path]:

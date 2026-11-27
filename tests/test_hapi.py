@@ -1,7 +1,6 @@
 """Checks against a real HAPI server. Run with: docker compose up -d && pytest -m integration"""
 
 import os
-from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -9,13 +8,15 @@ import pytest
 from nightglass.fhir.builders import SYNTH_ID
 from nightglass.fhir.client import HEADERS, FhirClient
 from nightglass.fhir.loader import load
-from nightglass.synth.generate import resources_for
-from nightglass.synth.scenario import load_scenario
+from nightglass.fhir.reader import read_roster
+from nightglass.quality import assess
+from nightglass.synth.generate import as_of_for, resources_for
+from tests.test_demo import DEMO, EXPECTED, READINGS, TZ, outcomes
 
 pytestmark = pytest.mark.integration
 
 BASE_URL = os.environ.get("FHIR_BASE_URL", "http://localhost:8080/fhir")
-RESOURCES = resources_for(load_scenario("demo"), ZoneInfo("America/Denver"))
+RESOURCES = resources_for(DEMO, TZ)
 
 
 @pytest.fixture(scope="module")
@@ -36,6 +37,12 @@ def stored():
 
 def test_demo_loads_twice_without_duplicates(stored):
     assert len(stored) == len(RESOURCES)
+
+
+def test_gate_reads_server_data_the_same_way(stored):
+    with FhirClient(BASE_URL) as client:
+        roster = read_roster(client)
+    assert outcomes(assess(roster, READINGS, as_of_for(DEMO, TZ), TZ)) == EXPECTED
 
 
 def test_resources_pass_server_validation(stored):

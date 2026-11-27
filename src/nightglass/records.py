@@ -2,6 +2,7 @@
 
 import csv
 from dataclasses import astuple, dataclass, fields
+from datetime import datetime
 from pathlib import Path
 
 
@@ -14,6 +15,51 @@ class Reading:
     ts: str
     rr: float
     motion_index: float
+
+
+@dataclass(frozen=True)
+class Vital:
+    kind: str  # "spo2" or "temp"
+    value: float
+    unit: str
+    taken: datetime
+    source: str  # e.g. "Observation/12"
+
+
+@dataclass(frozen=True)
+class Note:
+    text: str  # untrusted chart text
+    written: datetime
+    source: str
+
+
+@dataclass(frozen=True)
+class Resident:
+    ref: str  # "Patient/3"
+    key: str  # synthetic id, the only identifier that goes into logs
+    mrn: str
+    given: str
+    family: str
+    birth_date: str
+    active: bool  # has a stay in progress
+    conditions: tuple[str, ...]
+    comfort_care: bool
+    notes: tuple[Note, ...]
+    vitals: tuple[Vital, ...]
+
+
+@dataclass(frozen=True)
+class Assignment:
+    device_id: str  # as written in the sensor CSV
+    resident_ref: str
+    start: datetime | None
+    end: datetime | None
+
+
+@dataclass(frozen=True)
+class Roster:
+    residents: tuple[Resident, ...]
+    assignments: tuple[Assignment, ...]
 
 
 COLUMNS = [field.name for field in fields(Reading)]
@@ -41,8 +87,8 @@ def read_readings(path: Path) -> list[Reading]:
             raise ValueError(f"{path}: expected columns {COLUMNS}, got {reader.fieldnames}")
         return [
             Reading(
-                row["device_id"],
-                row["mrn"],
+                row["device_id"] or "",
+                row["mrn"] or "",
                 row["ts"] or "",
                 _number(row["rr"]),
                 _number(row["motion_index"]),

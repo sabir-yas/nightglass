@@ -101,6 +101,9 @@ def test_csv_round_trip_and_bad_numbers(tmp_path):
     path.write_text("device_id,mrn,ts,rr,motion_index\nd,m,t,,oops\n", encoding="utf-8")
     (bad,) = read_readings(path)
     assert bad.rr != bad.rr and bad.motion_index != bad.motion_index  # NaN
+    path.write_text("device_id,mrn,ts,rr,motion_index\nd\n", encoding="utf-8")
+    (short,) = read_readings(path)
+    assert (short.mrn, short.ts) == ("", "")
     path.write_text("mrn,rr\nm,1\n", encoding="utf-8")
     with pytest.raises(ValueError, match="expected columns"):
         read_readings(path)

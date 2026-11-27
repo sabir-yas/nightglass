@@ -69,8 +69,8 @@ residents:
     device: dev-005
     tonight: {coverage: 0.45}
 
-  # One device assigned to two residents: both blocked. The device moved with
-  # res-007 and res-006's assignment was never ended.
+  # One device assigned to two residents: both blocked. Yesterday the device was moved
+  # to res-007, and nobody ended res-006's assignment.
   - id: res-006
     mrn: NG-0006
     given: Finley
@@ -84,6 +84,7 @@ residents:
     given: Gray
     family: Gum
     birth_date: 1946-12-05
+    earlier_device: dev-007
     device: dev-006
 
   # Comfort care with a raised rate: routed differently, never suppressed.
