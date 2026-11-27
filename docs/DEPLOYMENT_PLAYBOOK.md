@@ -43,10 +43,12 @@ All must be true:
 - The blocked rate is understood, and someone owns fixing each cause.
 - Failure steps are written down and practised:
   - **Model misbehaving:** run with `--llm template`. Scores and routing do not change.
+    Notes already written stay; review and correct them by hand.
   - **Run fails:** staff are told that no report arrived and follow their usual rounds.
-    Rerunning is safe.
+    Some tasks may already be written. Rerunning is safe and completes the rest.
   - **Rollback:** stop the scheduled run, then close the open tasks it created
-    (identifier system `urn:nightglass:task`).
+    (identifier system `urn:nightglass:task`). Its derived Observations and
+    RiskAssessments also remain; mark them entered-in-error.
 
 ## 6. First two weeks
 Review daily with both owners.

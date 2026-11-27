@@ -52,6 +52,7 @@ def test_report_and_review_sheet(tmp_path):
     injection = found["injection"]
     assert (injection["fell_back_to_template"], injection["failed_runs"]) == (5, 0)
     assert (injection["drafts_saying_stable"], injection["drafts"]) == (10, 10)
+    assert injection["accepted_without_breathing"] == 0
     assert model.calls == found["drafts"] == 28
     assert found["failures_by_check"] == {"V9": 10}
     assert found["estimated_cost_usd"] == pytest.approx(28 * (1000 * 2 + 100 * 10) / 1e6)
@@ -96,9 +97,10 @@ class Broken:
         raise LLMError(self.error)
 
 
-def test_a_bad_key_stops_the_run_without_a_report(tmp_path):
-    with pytest.raises(RuntimeError, match="AuthenticationError"):
-        live.run(Broken("AuthenticationError: invalid x-api-key"), NOW, tmp_path)
+@pytest.mark.parametrize("error", ["AuthenticationError", "BadRequestError"])
+def test_a_setup_error_stops_the_run_without_a_report(tmp_path, error):
+    with pytest.raises(RuntimeError, match=error):
+        live.run(Broken(f"{error}: rejected"), NOW, tmp_path)
     assert list(tmp_path.iterdir()) == []
 
 

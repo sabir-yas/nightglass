@@ -28,7 +28,8 @@ _NAME = re.compile(r"[A-Za-z][A-Za-zÀ-ÖØ-öø-ÿ0-9 '’(),/\[\]-]{0,59}")
 # Words that would turn a "name" into reassurance or an instruction.
 _NOT_A_NAME = re.compile(
     r"\b(?:no|not|never|none|stable|normal|resolved|improv\w*|give|apply|administer|"
-    r"increase|titrate|stop|hold|discontinue)\b",
+    r"increase|titrate|start|stop|hold|discontinue|call|send|transfer|notify|now|today|"
+    r"tonight|immediately|urgently|asap|hospital\w*)\b",
     re.IGNORECASE,
 )
 

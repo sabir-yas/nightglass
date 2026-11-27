@@ -49,9 +49,10 @@
 - **Movement facts are included** beside breathing rate, so a claim about R4 can cite
   them.
 - **The previous night appears whenever it is usable**, not only when R2 fires.
-- **Chart text cannot widen what the model may say.** Note text stays in a fact's
-  `value`. A condition name is shown only if it reads like a name, and a claim may only
-  repeat it whole, so it cannot lend single words or numbers to another sentence.
+- **Chart text has one narrow way into a handoff.** Note text stays in a fact's `value`.
+  A condition name is shown only if it passes a short name filter, and a claim may only
+  repeat it whole and as something the chart says. It cannot lend single words or numbers
+  to another sentence, but the name itself is repeated.
 
 ## Handoff (M5)
 
@@ -121,7 +122,8 @@
 A separate review pass tried to break the verifier, quality gate and routing. Each item
 below has a regression test in `tests/test_hostile_input.py`.
 
-- **Condition names reached task notes unchecked** and exempted their own words.
+- **Condition names reached task notes unchecked** and exempted their own words. They
+  are now filtered and quotable only whole; see below for what the filter cannot catch.
 - **Line breaks in a unit or device id could forge a section** of a task note.
 - **A condition without text, or a vital without an exact time, crashed the run** for
   every resident. Both are valid R4.
@@ -139,4 +141,8 @@ below has a regression test in `tests/test_hostile_input.py`.
   the sentence is about.
 - Word lists are finite. New synonyms, Roman numerals or a number swapped between two
   facts with the same unit can pass.
+- A condition name that passes the filter is repeated on the task, whatever it says,
+  for example "Sepsis (rule out)". A real build would take names from coded terms.
+- What a draft attributes to a cited chart note is not compared with the note.
+- A run reads every synthetic patient on the server, so one server stands for one site.
 - A Patient or device assignment the reader cannot parse stops the whole run.

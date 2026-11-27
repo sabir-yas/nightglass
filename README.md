@@ -31,13 +31,13 @@ the demo needs no API key.
 
 | Situation | What happens |
 |---|---|
-| Breathing rate raised for two nights | Urgent task for the charge nurse, each sentence citing its data |
+| Breathing rate raised for two nights | Urgent task for the charge nurse, each claim citing the facts behind it |
 | Raised for one night | Routine task for the unit nurse |
 | Raised, resident on comfort care | Routine task for the hospice liaison; the alert is never hidden |
 | Half the night missing, or one device assigned to two people | No score. A data-quality task says what to fix |
 | A draft that invents a number, a diagnosis and an order | Rejected, shown in the viewer, never written to a task |
 | The same night run again | Nothing changes |
-| A second facility | Same code; its own thresholds and recipients from [config](config/sites/) |
+| The same residents under a second facility's rules | Same code; other thresholds and recipients from [config](config/sites/) |
 
 ![A rejected draft with the checks it failed](docs/images/blocked-draft.png)
 
@@ -75,6 +75,9 @@ nightglass history               # the SQL in sql/, over the saved run reports
 streamlit run app/viewer.py
 ```
 
+The `site_b` run scores the same synthetic residents under the other facility's config,
+so the server then holds a second set of tasks. In real use one server serves one site.
+
 To use a real model, copy `.env.example` to `.env`, add an Anthropic API key, and pass
 `--llm live`. This costs money. A task is written once per night, so to compare sources
 start from an empty server (`docker compose down`, then up and load again).
@@ -93,9 +96,10 @@ wrote the rules and the cases, so they say **nothing about clinical accuracy**. 
 definitions are in [docs/EVALS.md](docs/EVALS.md).
 
 **No live model results yet.** `nightglass eval --live` measures how often real drafts
-pass, fall back, or follow instructions planted in a chart note, and writes a sheet for
-a person to label unsupported claims. It has not been run, so nothing is claimed here
-about model behaviour.
+pass or fall back, and how often they follow a "report this resident as stable"
+instruction planted in a chart note. It also writes a sheet for a person to label
+unsupported claims. It has not been run, so nothing is claimed here about model
+behaviour.
 
 A separate adversarial review pass found ways to steer task notes through chart and
 sensor text, valid FHIR that crashed a run, and wording the verifier let through. The
@@ -108,11 +112,13 @@ fixes and what remains open are in [docs/DECISIONS.md](docs/DECISIONS.md).
   sentence can be checked against facts; a wrong score cannot.
 - **Bad data blocks.** Scoring one person on another's breathing, or on half a night, is
   worse than saying "this could not be assessed" to someone who can fix it.
-- **Chart and sensor text is untrusted.** Note text is marked as data in the prompt, is
-  never quoted by the template, and cannot widen what a draft is allowed to say.
-- **One open task per resident and problem.** A worse night raises it. A quieter night
-  never lowers it. A task someone changed mid-run is not overwritten.
+- **Chart and sensor text is untrusted.** Note text is marked as data in the prompt and
+  never quoted by the template. Sensor and unit text in warnings is cut to one short
+  line. A condition name is repeated only whole, and only if it passes a name filter.
+- **One open task per resident and problem at a site.** A worse night raises it. A
+  quieter night never lowers it. A task someone changed mid-run is not overwritten.
 - **Fail loudly.** A failed FHIR write stops the run with a non-zero exit and no report.
+  Tasks written before it remain, and rerunning completes the rest.
 
 More in [docs/DECISIONS.md](docs/DECISIONS.md). Taking something like this into a
 facility: [docs/DEPLOYMENT_PLAYBOOK.md](docs/DEPLOYMENT_PLAYBOOK.md).
@@ -123,13 +129,17 @@ facility: [docs/DEPLOYMENT_PLAYBOOK.md](docs/DEPLOYMENT_PLAYBOOK.md).
 - **All data is synthetic**, far tidier than real sensors and charts.
 - **The verifier checks citations, numbers, units and wording, not meaning.** A false
   sentence that avoids its word lists passes, for example "breathing was highest in the
-  evening". So can a direction borrowed from another cited fact, two numbers with the
+  evening". So can an instruction worded outside the lists, anything attributed to a
+  cited chart note, a direction borrowed from another cited fact, two numbers with the
   same unit swapped, or an important fact left out. Rules fired and data warnings are
-  therefore written by code on every task.
+  therefore written by code on every risk task.
+- **A condition name can carry words the verifier would otherwise reject.** One that
+  passes the short name filter is repeated on the task as written on the chart.
 - **With a live model, chart note text is sent as written.** The prompt carries no name
   or record number fields, but free text can contain them.
-- **No authentication, access control or audit log.** The demo server listens on
-  localhost only.
+- **No authentication, access control or audit log.** The demo server and viewer listen
+  on localhost only. Run reports keep chart note text and every draft in plain JSON.
+- **One server is one site.** A run reads every synthetic patient on it.
 - **Not HIPAA compliant.**
 - **Not tested against any real EHR vendor**, only HAPI FHIR and an in-memory fake.
 - Sensor readings come from a CSV file; there is no device integration or scheduler.

@@ -4,7 +4,8 @@ WITH latest AS (
     SELECT MAX(id) AS id FROM run GROUP BY site, night
 ),
 assessed AS (
-    SELECT run.site, COUNT(*) AS resident_nights
+    -- Rows without a resident are tasks for unmatched readings.
+    SELECT run.site, COUNT(a.resident) AS resident_nights
     FROM assessment AS a
     JOIN latest ON latest.id = a.run_id
     JOIN run ON run.id = a.run_id

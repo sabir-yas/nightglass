@@ -94,7 +94,7 @@ CLINICAL_LANGUAGE = _words(
     r"administer\w*", r"prescri\w+", "antibiotic", "antiviral", "diuretic", "steroid",
     r"nebuli[sz]\w+", r"medicat\w+", "dos(?:e|ed|ing|age)", r"treat\w*",
     "start(?:ing)? (?:oxygen|o2)", "(?:oxygen|o2) therapy", "supplemental (?:oxygen|o2)",
-    r"intubat\w+", r"hospitali[sz]\w+", "emergency room",
+    r"intubat\w+", r"hospital\w*", "emergency", "ambulance",
     "morphine", "opioid", "opiate", "albuterol", "furosemide", "insulin", "acetaminophen",
     "inhaler", "cannula", r"suction\w*",
     r"(?:give|apply|increase|titrate|wean)(?: the| their)? (?:oxygen|o2)(?! sat)",
@@ -112,8 +112,16 @@ REASSURANCE_OR_NEGATION = _words(
 )  # fmt: skip
 
 
+FROM_CHART = re.compile(r"\bchart\b", re.IGNORECASE)
+
+
 def _without_quotes(text: str, cited: list[Fact]) -> str:
-    """The claim minus any whole chart name it quotes. All the rest is checked."""
+    """The claim minus any whole chart name it quotes. All the rest is checked.
+
+    A name counts as a quotation only in a claim that says it comes from the chart.
+    """
+    if not FROM_CHART.search(text):
+        return text
     for quote in sorted((f.quote for f in cited if f.quote), key=len, reverse=True):
         text = re.sub(rf"(?<!\w){re.escape(quote)}(?!\w)", " ", text, flags=re.IGNORECASE)
     return text

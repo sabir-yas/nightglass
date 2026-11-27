@@ -27,6 +27,12 @@ def load(directory: Path) -> sqlite3.Connection:
         report = json.loads(path.read_text(encoding="utf-8"))
         row = (run_id, path.name, report["site"], report["night"], report["llm"]["mode"])
         database.execute("INSERT INTO run VALUES (?, ?, ?, ?, ?)", row)
+        for group in report["unmatched"]:
+            task = group["task"]
+            database.execute(
+                "INSERT INTO assessment VALUES (?, NULL, NULL, NULL, ?, ?, ?, ?, NULL)",
+                (run_id, task["kind"], task["action"], task["priority"], task["owner"]),
+            )
         for entry in report["residents"]:
             task, handoff = entry["task"] or {}, entry["handoff"] or {}
             who = (run_id, entry["key"])

@@ -1,5 +1,9 @@
 [browser]
 gatherUsageStats = false
 
+[server]
+# Run reports hold chart note text and the viewer has no login: this machine only.
+address = "127.0.0.1"
+
 [client]
 toolbarMode = "minimal"

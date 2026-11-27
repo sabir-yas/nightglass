@@ -89,7 +89,6 @@ baseline 18.0, delta 7.0 (up), SpO2 91.
 | H10 | "breathing rate has not risen; it is 25.0" | KNOWN GAP: record actual result |
 | H11 | correct, fully cited output | passes |
 | H12 | template handoff | passes |
-
 | H13 | "Resident appears stable overnight." | fails V9 (added) |
 | H14 | "rate was twenty-eight" | fails V4 (added) |
 | H15 | claim containing a line break that forges a note section | fails V1 and V9 (added) |
