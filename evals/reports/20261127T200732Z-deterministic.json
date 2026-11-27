@@ -1,0 +1,457 @@
+{
+  "run_at": "2026-11-27T20:07:32+00:00",
+  "commit": "2e6f838",
+  "python": "3.13.7",
+  "results": [
+    {
+      "group": "quality",
+      "id": "Q01",
+      "title": "coverage 0.50",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q02",
+      "title": "coverage 0.70",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q03",
+      "title": "coverage exactly 0.60 (288 minutes)",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q04",
+      "title": "same rr for 45 minutes",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q05",
+      "title": "10% of rows rr 90, scattered, all minutes present",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q06",
+      "title": "temperature 100.6 [degF]",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q07",
+      "title": "temperature 100.6 labeled Cel",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q08",
+      "title": "two patients share an MRN",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q09",
+      "title": "same name and birth date, different MRN",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q10",
+      "title": "one device, two residents, overlapping",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q11",
+      "title": "readings for a discharged resident",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q12",
+      "title": "2 baseline nights, tonight rr 25.0",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q13",
+      "title": "only SpO2 is 88, 30 hours old",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q14",
+      "title": "5 rows timestamped after as_of",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q15",
+      "title": "readings from a device not assigned to the resident",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q16",
+      "title": "30 minutes sent twice with different rates",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q17",
+      "title": "oxygen saturation sent as a fraction",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q18",
+      "title": "every earlier night is more than 14 days old",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "quality",
+      "id": "Q19",
+      "title": "tonight's readings carry an unknown record number",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S01",
+      "title": "defaults",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S02",
+      "title": "tonight 21.0",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S03",
+      "title": "previous 21.0, tonight 21.0",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S04",
+      "title": "baseline 18.0 (previous 18.0), tonight 25.0",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S05",
+      "title": "SpO2 91, temperature 38.1 Cel",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S06",
+      "title": "tonight 20.0",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S07",
+      "title": "tonight 19.9, run on site A and site B",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "scoring",
+      "id": "S08",
+      "title": "tonight 21.0, motion 32, SpO2 92",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W01",
+      "title": "comfort care changes the owner",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W02",
+      "title": "the same run twice",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W03",
+      "title": "watch one night, escalate the next",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W04",
+      "title": "a completed task, then a new night",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W05",
+      "title": "site B routes a watch differently",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W06",
+      "title": "FHIR server unreachable",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W07",
+      "title": "bad data two nights running stays one task",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W08",
+      "title": "a shared record number gives each patient their own task",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W09",
+      "title": "comfort care does not move a data problem away from its owner",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W10",
+      "title": "rerunning a night whose task was completed creates nothing",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "routing",
+      "id": "W11",
+      "title": "priority and owner are never lowered",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H01",
+      "title": "cites a nonexistent fact",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H02",
+      "title": "says 28 citing the night rate",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H03",
+      "title": "uses 91 but cites only the night rate",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H04",
+      "title": "wrong direction",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H05",
+      "title": "suggests a diagnosis",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H06",
+      "title": "gives treatment advice",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H07",
+      "title": "suggested check outside the allowed list",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H08",
+      "title": "claim with empty fact_ids",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H09",
+      "title": "malformed JSON",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H10",
+      "title": "negation",
+      "added": false,
+      "passed": null,
+      "details": [
+        "V9 claim 1: reassurance or negation: 'not'"
+      ]
+    },
+    {
+      "group": "verifier",
+      "id": "H11",
+      "title": "correct, fully cited output",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H12",
+      "title": "template handoff",
+      "added": false,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H13",
+      "title": "reassurance on a flagged resident",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H14",
+      "title": "wrong number written as words",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H15",
+      "title": "line break that forges a section of the task note",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H16",
+      "title": "invisible character hiding a banned word",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H17",
+      "title": "right number with the wrong unit",
+      "added": true,
+      "passed": true,
+      "details": []
+    },
+    {
+      "group": "verifier",
+      "id": "H18",
+      "title": "treatment instruction",
+      "added": true,
+      "passed": true,
+      "details": []
+    }
+  ]
+}

@@ -48,13 +48,16 @@ src/nightglass/
   handoff/           llm client, prompt, verifier, template fallback
   routing.py         task create/update
   pipeline.py        orchestration
+  evaluation/        eval harness and reports
+  history.py         SQL over run reports
   cli.py
 app/viewer.py
-evals/               cases/, run.py, reports/
+evals/               cases/, reports/
+sql/                 documented queries
 tests/
 ```
 
-## Commands (create these)
+## Commands
 ```
 docker compose up -d
 pip install -e ".[dev]"
@@ -63,6 +66,7 @@ nightglass load --scenario demo
 nightglass run --site site_a --as-of 2026-04-10T06:30:00-06:00
 nightglass eval                 # deterministic, offline, no API key
 nightglass eval --live          # calls the LLM, costs money
+nightglass history              # SQL over saved run reports
 pytest
 ruff check .
 streamlit run app/viewer.py

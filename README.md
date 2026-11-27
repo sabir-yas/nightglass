@@ -1,0 +1,161 @@
+# Nightglass
+
+Nightglass turns overnight sensor data and FHIR charts into a checked follow-up task for
+a nurse in a skilled nursing facility.
+
+> **Synthetic data only. The risk score is a demo placeholder, not clinically validated.**
+> This is a portfolio project, not a medical device.
+
+![Viewer showing one escalated resident: breathing trend, quality checks, rules fired](docs/images/viewer.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    chart[Synthetic charts<br/>FHIR R4 server] --> gate
+    sensor[Overnight sensor CSV] --> gate{Quality gate<br/>DQ01-DQ14}
+    gate -- blocked --> fix[Data-quality task<br/>no score, no model]
+    gate -- usable --> score[Rules and bands<br/>from site config] --> facts[Fact bundle<br/>every fact has a source]
+    facts --> draft[Language model<br/>words the handoff] --> verify{Verifier}
+    verify -- fails twice --> template[Template written by code]
+    verify -- passes --> task[FHIR Task]
+    template --> task
+```
+
+Code decides the score, band, priority and recipient. The model only words a handoff
+from facts the code produced, and nothing it writes reaches a task unless it passes a
+deterministic verifier. Without a model, a code-written template does the same job, so
+the demo needs no API key.
+
+## What the demo shows
+
+| Situation | What happens |
+|---|---|
+| Breathing rate raised for two nights | Urgent task for the charge nurse, each sentence citing its data |
+| Raised for one night | Routine task for the unit nurse |
+| Raised, resident on comfort care | Routine task for the hospice liaison; the alert is never hidden |
+| Half the night missing, or one device assigned to two people | No score. A data-quality task says what to fix |
+| A draft that invents a number, a diagnosis and an order | Rejected, shown in the viewer, never written to a task |
+| The same night run again | Nothing changes |
+| A second facility | Same code; its own thresholds and recipients from [config](config/sites/) |
+
+![A rejected draft with the checks it failed](docs/images/blocked-draft.png)
+
+That bad draft is a **hand-written test fixture**, injected on purpose. So are the
+accepted drafts in replay mode, and the task note and viewer label them that way.
+
+## Quickstart
+
+Needs Python 3.11 or newer. The server part also needs Docker.
+
+```sh
+git clone https://github.com/sabir-yas/nightglass.git
+cd nightglass
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[dev,viewer]"
+```
+
+No Docker needed for the tests and the evaluation:
+
+```sh
+pytest
+nightglass eval
+```
+
+The full demo against a [HAPI FHIR](https://hapifhir.io) server:
+
+```sh
+docker compose up -d             # ready when http://localhost:8080/fhir/metadata answers
+nightglass generate --scenario demo
+nightglass load --scenario demo
+nightglass run --site site_a --as-of 2026-04-10T06:30:00-06:00 --llm replay
+nightglass run --site site_b --as-of 2026-04-10T06:30:00-06:00
+nightglass history               # the SQL in sql/, over the saved run reports
+streamlit run app/viewer.py
+```
+
+To use a real model, copy `.env.example` to `.env`, add an Anthropic API key, and pass
+`--llm live`. This costs money. A task is written once per night, so to compare sources
+start from an empty server (`docker compose down`, then up and load again).
+
+## Results
+
+From [the committed report](evals/reports/), produced by `nightglass eval`:
+
+| Cases | Passed |
+|---|---|
+| Written with the first spec | 39 of 39 |
+| Added later to cover gaps | 16 of 16 |
+
+These show that the code follows [the written rules](docs/SPEC.md). The same project
+wrote the rules and the cases, so they say **nothing about clinical accuracy**. Case
+definitions are in [docs/EVALS.md](docs/EVALS.md).
+
+**No live model results yet.** `nightglass eval --live` measures how often real drafts
+pass, fall back, or follow instructions planted in a chart note, and writes a sheet for
+a person to label unsupported claims. It has not been run, so nothing is claimed here
+about model behaviour.
+
+A separate adversarial review pass found ways to steer task notes through chart and
+sensor text, valid FHIR that crashed a run, and wording the verifier let through. The
+fixes and what remains open are in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Design decisions
+
+- **The model is outside scoring.** Who gets alerted must be the same every time, be
+  explainable rule by rule, and be changeable by a facility in a config file. A wrong
+  sentence can be checked against facts; a wrong score cannot.
+- **Bad data blocks.** Scoring one person on another's breathing, or on half a night, is
+  worse than saying "this could not be assessed" to someone who can fix it.
+- **Chart and sensor text is untrusted.** Note text is marked as data in the prompt, is
+  never quoted by the template, and cannot widen what a draft is allowed to say.
+- **One open task per resident and problem.** A worse night raises it. A quieter night
+  never lowers it. A task someone changed mid-run is not overwritten.
+- **Fail loudly.** A failed FHIR write stops the run with a non-zero exit and no report.
+
+More in [docs/DECISIONS.md](docs/DECISIONS.md). Taking something like this into a
+facility: [docs/DEPLOYMENT_PLAYBOOK.md](docs/DEPLOYMENT_PLAYBOOK.md).
+
+## Limitations
+
+- **The score is invented for this demo** and has not been validated on anyone.
+- **All data is synthetic**, far tidier than real sensors and charts.
+- **The verifier checks citations, numbers, units and wording, not meaning.** A false
+  sentence that avoids its word lists passes, for example "breathing was highest in the
+  evening". So can a direction borrowed from another cited fact, two numbers with the
+  same unit swapped, or an important fact left out. Rules fired and data warnings are
+  therefore written by code on every task.
+- **With a live model, chart note text is sent as written.** The prompt carries no name
+  or record number fields, but free text can contain them.
+- **No authentication, access control or audit log.** The demo server listens on
+  localhost only.
+- **Not HIPAA compliant.**
+- **Not tested against any real EHR vendor**, only HAPI FHIR and an in-memory fake.
+- Sensor readings come from a CSV file; there is no device integration or scheduler.
+
+## Before real use
+
+At the least: a business associate agreement and a plan for handling protected health
+information (including with the model provider), authentication and role-based access,
+an audit log, clinical validation of any score, integration with the facility's EHR and
+devices, a silent trial period, and monitoring of data quality, alert volume and
+rejected drafts.
+
+## Layout
+
+| Path | What is there |
+|---|---|
+| `src/nightglass/` | `quality.py` gate, `scoring.py` rules, `facts.py`, `handoff/`, `routing.py`, `pipeline.py` |
+| `config/` | Sites, demo scenario, replay fixtures |
+| `evals/` | Cases and reports |
+| `sql/` | Operational questions over run reports |
+| `app/viewer.py` | Read-only viewer |
+| `docs/` | Spec, eval plan, decisions, deployment playbook |
+
+## How it was built
+
+Built with [Claude Code](https://claude.com/claude-code), an AI coding assistant, from a
+written [spec](docs/SPEC.md) and [eval plan](docs/EVALS.md), with tests and CI.
+
+MIT license.
