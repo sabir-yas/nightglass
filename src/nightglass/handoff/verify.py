@@ -149,11 +149,11 @@ def _check_claim(number: int, claim: Claim, facts: dict[str, Fact]) -> Iterable[
 
     known = [(f.value, f.unit) for f in cited if isinstance(f.value, int | float)]
     plain = GAS_NAMES.sub(" ", text)
-    for digits, written in NUMBER.findall(plain):
+    for match in NUMBER.finditer(plain):
+        digits, written = match.groups()
         value, unit = float(digits), _unit(written) if written else None
         if not any(abs(value - v) <= TOLERANCE + 1e-9 and unit in (None, u) for v, u in known):
-            shown = f"{value:g} {written}".strip()
-            yield fail("V4", f"the number {shown} is not in the cited facts")
+            yield fail("V4", f"the number {match.group()} is not in the cited facts")
     if MINUS.search(plain):
         yield fail("V4", "write a change with a direction word, not a minus sign")
     for match in NUMBER_WORDS.finditer(text):
