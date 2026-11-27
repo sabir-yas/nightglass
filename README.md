@@ -120,8 +120,17 @@ instructions in notes; the verifier did not change. The second run reuses the fi
 the change was made for, so it is weaker evidence than a fresh test. These are small
 samples with one planted note.
 
-**Whether accepted claims are supported by their facts has not been reviewed yet.** That
-rate comes only from a person's labels (`nightglass eval --review`).
+### Review: are accepted claims supported?
+
+The author labelled all 76 accepted claims from the second run in
+[review.csv](evals/reports/review.csv). **3 of 76 (4%) were not fully supported** by the
+facts they cite (`nightglass eval --review`).
+
+All three are one sentence in three runs: "The night before, the median breathing rate was
+also 21.0 /min." It cites only the earlier night, so nothing cited supports "also". The
+verifier passed it, because it does not check meaning. The author's first pass marked
+every claim supported; the coding assistant then pointed out this sentence and the author
+changed those labels. This is a self-review, not an independent or clinical one.
 
 A separate adversarial review pass found ways to steer task notes through chart and
 sensor text, valid FHIR that crashed a run, and wording the verifier let through. The
