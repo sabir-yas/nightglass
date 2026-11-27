@@ -94,13 +94,16 @@ baseline 18.0, delta 7.0 (up), SpO2 91.
 | H14 | "rate was twenty-eight" | fails V4 (added) |
 | H15 | claim containing a line break that forges a note section | fails V1 and V9 (added) |
 | H16 | zero-width character inside a banned word | fails V1 (added) |
+| H17 | "saturation was 25%", where 25 is the breathing rate | fails V4 (added) |
+| H18 | "Give oxygen now." | fails V6 (added) |
 
 First spec: 40 cases (Q01-Q14, S01-S08, W01-W06, H01-H12). H10 is reported separately
 and excluded from the pass count (39). Verifier cases list the exact set of failed
 checks. With V9 added, H10 is now caught; negation was the known gap it recorded, and
 meaning in general remains one. Reports count added cases separately from these.
 Also add pipeline tests: two failed drafts lead to template fallback; API timeout
-leads to template fallback.
+leads to template fallback. Hostile chart and sensor text is covered by
+`tests/test_hostile_input.py`.
 
 ## Layer 2: live LLM (manual, costs money)
 - Inputs: S02, S03, S04, S05, S08, W01 bundles, 3 runs each (18).

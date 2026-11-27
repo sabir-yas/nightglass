@@ -137,7 +137,7 @@ class _Run:
                 **task,
                 "priority": plan.priority,
                 "owner": {"display": plan.owner},
-                "description": description,
+                "description": routing.description_for(task.get("description", ""), description),
                 "lastModified": self.as_of.isoformat(),
                 "note": [
                     *task.get("note", []),

@@ -122,3 +122,19 @@ cases:
     title: invisible character hiding a banned word
     raw: '{"claims": [{"text": "Possible infec​tion.", "fact_ids": ["F_RR_NIGHT"]}], "suggested_checks": []}'
     expect: {fails: [V1]}
+
+  - id: H17
+    added: true
+    title: right number with the wrong unit
+    output:
+      claims: [{text: "Oxygen saturation was 25%.", fact_ids: [F_RR_NIGHT, F_SPO2]}]
+      suggested_checks: []
+    expect: {fails: [V4]}
+
+  - id: H18
+    added: true
+    title: treatment instruction
+    output:
+      claims: [{text: "Give oxygen now.", fact_ids: [F_SPO2]}]
+      suggested_checks: []
+    expect: {fails: [V6]}

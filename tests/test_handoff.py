@@ -22,8 +22,8 @@ from tests.test_scoring import NOW, make
 FACTS = (
     Fact("F_RR_NIGHT", "Overnight median breathing rate", 25.0, "/min", "up"),
     Fact("F_RR_BASELINE", "Usual overnight median breathing rate", 18.0, "/min"),
-    Fact("F_CONDITION_1", "Condition on chart: Heart failure"),
-    Fact("F_CONDITION_2", "Condition on chart: Type 2 diabetes"),
+    Fact("F_CONDITION_1", "Condition on chart: Heart failure", quote="Heart failure"),
+    Fact("F_CONDITION_2", "Condition on chart: Type 2 diabetes", quote="Type 2 diabetes"),
 )
 
 
@@ -68,7 +68,7 @@ def test_rejected_wording(text, check):
     assert check in failed(text)
 
 
-def test_cited_labels_allow_their_own_terms_and_numbers():
+def test_a_claim_may_repeat_a_cited_condition_name_whole():
     ids = ("F_CONDITION_1", "F_CONDITION_2")
     assert failed("Chart lists heart failure and type 2 diabetes.", ids) == []
 

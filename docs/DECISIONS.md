@@ -34,7 +34,7 @@
   tonight otherwise, so one old bad row does not degrade every later run.
 - **Coverage counts distinct minutes.** Duplicated uploads cannot inflate it.
 - **A prior night is any night with readings.** The baseline takes the 7 most recent
-  usable ones; there is no age limit.
+  usable ones (an age limit was added later, see below).
 - **Identity matching ignores case and surrounding spaces**, which is stricter.
 - **Motion outside 0-100 is left out of the motion mean** without discarding the minute.
 
@@ -49,9 +49,9 @@
 - **Movement facts are included** beside breathing rate, so a claim about R4 can cite
   them.
 - **The previous night appears whenever it is usable**, not only when R2 fires.
-- **Chart text goes in a note fact's `value`, never its `label`.** The verifier trusts
-  labels, so a note cannot whitelist a diagnosis or a number. Condition names are in
-  labels, as the spec intends.
+- **Chart text cannot widen what the model may say.** Note text stays in a fact's
+  `value`. A condition name is shown only if it reads like a name, and a claim may only
+  repeat it whole, so it cannot lend single words or numbers to another sentence.
 
 ## Handoff (M5)
 
@@ -106,9 +106,37 @@
 - **Shared record numbers** are separated by device assignment, so DQ06 is not buried
   under the mixed-data checks it causes.
 
+## Viewer and run history
+
+- **The viewer reads run reports, not the FHIR server.** It shows exactly what a run did,
+  needs no server, and cannot write.
+- **Untrusted text is shown as plain text**, never rendered as markup.
+- **Run history is rebuilt from the report files on each call.** The files stay the only
+  record, so there is no second store to drift.
+- **The eval harness lives in the package**, so `nightglass eval` is one installed
+  command. Cases and reports stay in `evals/`.
+
+## Found by adversarial review
+
+A separate review pass tried to break the verifier, quality gate and routing. Each item
+below has a regression test in `tests/test_hostile_input.py`.
+
+- **Condition names reached task notes unchecked** and exempted their own words.
+- **Line breaks in a unit or device id could forge a section** of a task note.
+- **A condition without text, or a vital without an exact time, crashed the run** for
+  every resident. Both are valid R4.
+- **A right number with the wrong unit passed**, as did common synonyms for direction,
+  reassurance and treatment.
+- **A quieter night renamed an escalated task** while keeping its priority.
+
 ## Still not covered
 
 - A DQ05 or DQ13 warning on a resident whose score needs no task appears only in the run
   report.
 - A device assigned correctly in the system but physically on the wrong bed looks valid.
 - Slow sensor drift across weeks would move the baseline with it.
+- A direction word passes if any cited fact has that direction, not necessarily the one
+  the sentence is about.
+- Word lists are finite. New synonyms, Roman numerals or a number swapped between two
+  facts with the same unit can pass.
+- A Patient or device assignment the reader cannot parse stops the whole run.

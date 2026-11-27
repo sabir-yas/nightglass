@@ -16,8 +16,8 @@ Your draft is checked automatically and rejected if it breaks any of these rules
 - Use a direction word such as "up" or "down" only when a cited fact has that direction.
 - State what is present. Do not use negations, and do not reassure: never describe the
   resident as stable, normal or improved.
-- No diagnosis, no suggested cause, no treatment or medication advice. Name a condition
-  only in the words of a fact label you cite.
+- No diagnosis, no suggested cause, no treatment or medication advice. To name a
+  condition, copy its whole name exactly from a fact you cite.
 - No dates and no times.
 - suggested_checks may only contain: {", ".join(ALLOWED_CHECKS)}.
 

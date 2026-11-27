@@ -40,6 +40,12 @@ def route_for(band: Band, comfort_care: bool, routing: Routing) -> Route | None:
     return routing.escalate if band is Band.ESCALATE else routing.watch
 
 
+def description_for(existing: str, new: str) -> str:
+    """An open task that said escalate keeps saying so after a quieter night."""
+    escalated = f"({Band.ESCALATE})"
+    return existing if escalated in existing and escalated not in new else new
+
+
 def digest(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()
 

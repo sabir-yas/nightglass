@@ -2,13 +2,14 @@
 
 import json
 import os
+from collections import Counter
 
 import httpx
 import pytest
 
 from nightglass import pipeline
 from nightglass.config import load_site
-from nightglass.fhir.builders import SYNTH_ID, TAG_CODE, TAG_SYSTEM
+from nightglass.fhir.builders import SYNTH_ID, TAG_CODE, TAG_SYSTEM, TASK_KEY
 from nightglass.fhir.client import HEADERS, FhirClient, FhirError
 from nightglass.fhir.loader import load
 from nightglass.fhir.reader import read_roster
@@ -56,9 +57,12 @@ def test_pipeline_writes_tasks_once(stored):
         tasks = client.search("Task", {"_tag": f"{TAG_SYSTEM}|{TAG_CODE}"})
         second = pipeline.run(client, site, as_of, READINGS)
         again = client.search("Task", {"_tag": f"{TAG_SYSTEM}|{TAG_CODE}"})
-    actions = [e["task"]["action"] for e in second["residents"] if e["task"]]
-    assert actions == ["unchanged"] * 6
-    assert len(tasks) == 6
+    written = [e["task"] for e in second["residents"] if e["task"]]
+    assert [t["action"] for t in written] == ["unchanged"] * 6
+    # The server may hold tasks from other runs, so check these six and the dedupe keys.
+    assert {t["ref"] for t in written} <= {f"Task/{t['id']}" for t in tasks}
+    keys = Counter(i["value"] for t in tasks for i in t["identifier"] if i["system"] == TASK_KEY)
+    assert len({t["ref"] for t in written}) == 6 and max(keys.values()) == 1
     assert json.dumps(again, sort_keys=True) == json.dumps(tasks, sort_keys=True)
 
 

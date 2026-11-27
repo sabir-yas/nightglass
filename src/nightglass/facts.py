@@ -1,9 +1,11 @@
 """The evidence bundle: everything the language model is allowed to see.
 
-Code decides every number and direction. Text copied from the chart goes in `value`
-for notes, never in `label`, because the verifier trusts words and numbers in labels.
+Code decides every number and direction. Chart text is untrusted: a note goes in `value`
+only, and a condition name is repeated only if it reads like a name. A claim may repeat
+such a name whole (`quote`), never borrow single words or numbers from it.
 """
 
+import re
 from dataclasses import dataclass
 
 from nightglass.nights import round1
@@ -18,6 +20,24 @@ class Fact:
     unit: str | None = None
     direction: str | None = None  # "up", "down", "flat" or None
     source: str | None = None  # the FHIR resource it came from
+    quote: str | None = None  # chart text a claim may repeat, whole and unchanged
+
+
+# One short noun phrase: no sentence punctuation, line breaks or markup.
+_NAME = re.compile(r"[A-Za-z][A-Za-zÀ-ÖØ-öø-ÿ0-9 '’(),/\[\]-]{0,59}")
+# Words that would turn a "name" into reassurance or an instruction.
+_NOT_A_NAME = re.compile(
+    r"\b(?:no|not|never|none|stable|normal|resolved|improv\w*|give|apply|administer|"
+    r"increase|titrate|stop|hold|discontinue)\b",
+    re.IGNORECASE,
+)
+
+
+def _condition(number: int, name: str, source: str | None) -> Fact:
+    shown = bool(_NAME.fullmatch(name)) and not _NOT_A_NAME.search(name)
+    label = f"Condition on chart: {name if shown else 'see the chart for its name'}"
+    fact_id = f"F_CONDITION_{number}"
+    return Fact(fact_id, label, source=source, quote=name if shown else None)
 
 
 def _direction(change: float) -> str:
@@ -65,7 +85,7 @@ def _facts(assessment: Assessment):
     for number, condition in enumerate(resident.conditions, 1):
         sources = resident.condition_sources
         source = sources[number - 1] if sources else None
-        yield Fact(f"F_CONDITION_{number}", f"Condition on chart: {condition}", source=source)
+        yield _condition(number, condition, source)
     if resident.comfort_care:
         source = resident.comfort_care_source
         yield Fact("F_COMFORT_CARE", "Active comfort care flag", source=source)

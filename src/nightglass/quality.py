@@ -34,6 +34,11 @@ VITAL_MAX_AGE = timedelta(hours=24)
 UNUSABLE = frozenset({"DQ01", "DQ02", "DQ03", "DQ04", "DQ10", "DQ11", "DQ12"})
 
 
+def _shown(text: str) -> str:
+    """Untrusted sensor or chart text, made safe for one line of a task note."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())[:40]
+
+
 class Status(StrEnum):
     PASS = "PASS"
     DEGRADED = "DEGRADED"
@@ -169,7 +174,7 @@ def _night(
     foreign_rows = implausible = 0
     for stamp, reading in sorted(rows.accepted, key=lambda row: row[0]):
         if not assigned(reading.device_id, stamp):
-            foreign.add(reading.device_id or "unknown")
+            foreign.add(_shown(reading.device_id) or "unknown")
             foreign_rows += 1
         if RR_RANGE[0] <= reading.rr <= RR_RANGE[1]:  # False for NaN
             motion = reading.motion_index if math.isfinite(reading.motion_index) else None
@@ -264,8 +269,9 @@ def _vitals(resident: Resident, as_of: datetime) -> tuple[dict[str, Vital], list
     chosen: dict[str, Vital] = {}
     checks: list[Check] = []
     for kind, (name, check_id, convert, unit) in VITALS.items():
+        mine = [v for v in resident.vitals if v.kind == kind]
         known = sorted(
-            (v for v in resident.vitals if v.kind == kind and v.taken <= as_of),
+            (v for v in mine if v.taken and v.taken <= as_of),
             key=lambda v: v.taken,
             reverse=True,
         )
@@ -277,13 +283,18 @@ def _vitals(resident: Resident, as_of: datetime) -> tuple[dict[str, Vital], list
             value = convert(vital)
             if value is None:
                 message = (
-                    f"The {name} value {vital.value} {vital.unit} is not believable "
+                    f"The {name} value {vital.value} {_shown(vital.unit)} is not believable "
                     "and was not used."
                 )
                 checks.append(Check(check_id, Status.DEGRADED, message))
                 continue  # fall back to an older reading within 24 hours
             chosen[kind] = Vital(kind, value, unit, vital.taken, vital.source)
             break
+        if any(v.taken is None for v in mine):
+            # It might be the newest one, so with no other usable value this is a gap.
+            message = f"A {name} on the chart has no exact time and was not used."
+            effect = Status.PASS if kind in chosen else Status.DEGRADED
+            checks.append(Check(check_id, effect, message))
     return chosen, checks
 
 
@@ -333,7 +344,9 @@ def _shared_devices(
                 continue
             relevant = mornings.get(one.resident_ref, set()) | mornings.get(two.resident_ref, set())
             if _overlaps(one, two, [nights.window(m, tz) for m in relevant]):
-                message = f"Device {device_id} is assigned to two residents at the same time."
+                message = (
+                    f"Device {_shown(device_id)} is assigned to two residents at the same time."
+                )
                 for ref in (one.resident_ref, two.resident_ref):
                     check = Check("DQ07", Status.BLOCKED, message)
                     if check not in found[ref]:
@@ -426,7 +439,7 @@ def assess(roster: Roster, readings: list[Reading], as_of: datetime, tz: ZoneInf
     unmatched = []
     for mrn in sorted(set(by_mrn) - {resident.mrn for resident in roster.residents}):
         if rows := _split(by_mrn[mrn], as_of, tz).get(tonight_morning):
-            devices = tuple(sorted({r.device_id for r in by_mrn[mrn] if r.device_id}))
+            devices = tuple(sorted({_shown(r.device_id) for r in by_mrn[mrn] if r.device_id}))
             count = len(rows.accepted) + rows.rejected
             unmatched.append(Unmatched(mrn, devices, count))
     return GateResult(tonight_morning, tuple(assessments), tuple(skipped), tuple(unmatched))

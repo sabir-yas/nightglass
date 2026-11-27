@@ -10,7 +10,6 @@ V3 cited facts exist      V6 diagnosis and treatment (V8 was removed, see DECISI
 
 import re
 import string
-import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -60,10 +59,17 @@ def _words(*patterns: str) -> re.Pattern:
 
 # "SpO2" and "O2" are names, not numbers.
 GAS_NAMES = re.compile(r"\b(?:SpO2|SaO2|PaO2|EtCO2|CO2|O2)\b", re.IGNORECASE)
-NUMBER = re.compile(r"\d+(?:\.\d+)?")
+# A number and the unit written after it, if any.
+NUMBER = re.compile(
+    r"(\d+(?:\.\d+)?)(?:\s*(%|percent\b|per ?cent\b|(?:/ ?|per |a )min\w*|bpm\b|"
+    r"breaths? (?:per|a) min\w*|(?:°|degrees? )? ?(?:fahrenheit|celsius|cel|[cf])\b))?",
+    re.IGNORECASE,
+)
+MINUS = re.compile(r"(?<![\w.])[-–] ?\d")
+LINK = re.compile(r"://|www\.", re.IGNORECASE)
 NUMBER_WORDS = _words(
     "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
-    "twelve", "(?:thir|four|fif|six|seven|eigh|nine)teen",
+    "twelve", "zero", "(?:thir|four|fif|six|seven|eigh|nine)teen",
     "(?:twen|thir|for|fif|six|seven|eigh|nine)ty", "hundred", "thousand",
     "half", "halved", "twice", "double[d]?", "triple[d]?",
 )  # fmt: skip
@@ -72,11 +78,12 @@ NOT_DIRECTIONS = re.compile(r"\b(?:follow[ -]up|lie down|lying down)\b", re.IGNO
 DIRECTIONS = {
     "up": _words(
         "rise", "rose", "risen", "rising", "increas(?:e|ed|ing)", "higher", "elevated",
-        "climb(?:ed|ing)?", "up",
+        "climb(?:ed|ing)?", "up", "above", "more than", "faster", "quicker",
     ),
     "down": _words(
         "fell", "fallen", "falling", "decreas(?:e|ed|ing)", "lower(?:ed|ing)?",
-        "drop(?:ped|ping)?", "reduced", "down",
+        "drop(?:ped|ping)?", "reduced", "down", "declin(?:e|ed|ing)", "dip(?:ped|ping)?",
+        "slow(?:ed|er|ing)?", "below", "less than",
     ),
 }  # fmt: skip
 
@@ -88,6 +95,9 @@ CLINICAL_LANGUAGE = _words(
     r"nebuli[sz]\w+", r"medicat\w+", "dos(?:e|ed|ing|age)", r"treat\w*",
     "start(?:ing)? (?:oxygen|o2)", "(?:oxygen|o2) therapy", "supplemental (?:oxygen|o2)",
     r"intubat\w+", r"hospitali[sz]\w+", "emergency room",
+    "morphine", "opioid", "opiate", "albuterol", "furosemide", "insulin", "acetaminophen",
+    "inhaler", "cannula", r"suction\w*",
+    r"(?:give|apply|increase|titrate|wean)(?: the| their)? (?:oxygen|o2)(?! sat)",
 )  # fmt: skip
 
 # A handoff is only written when something needs a look, so it never reassures. Negation
@@ -96,22 +106,28 @@ REASSURANCE_OR_NEGATION = _words(
     r"stab(?:le|ly|ility|ili[sz]\w*)", "normal", "unremarkable", "fine", "resolv(?:ed|ing)",
     r"improv\w*", r"reassur\w+", "unlikely", "rule[sd]? out",
     "no", "not", "none", "never", "without", "nothing", "neither", "nor", "cannot",
-    r"\w+n['’]t", "den(?:y|ies|ied)",
+    r"\w+n['’‘`]t", "den(?:y|ies|ied)",
+    "(?:is|are|was|were|do|does|did|has|have|had|ca|wo|would|should|could|ai)nt",
+    "unchanged", "steady", r"comfortabl\w+", "safe(?:ly)?", "ok(?:ay)?",
 )  # fmt: skip
 
 
-def _in_labels(word: str, labels: str) -> bool:
-    """A term that a cited fact's label uses is a quotation, such as a condition name."""
-    stem = word.lower().removesuffix("s")
-    return re.search(rf"\b{re.escape(stem)}(?:s|es)?\b", labels) is not None
+def _without_quotes(text: str, cited: list[Fact]) -> str:
+    """The claim minus any whole chart name it quotes. All the rest is checked."""
+    for quote in sorted((f.quote for f in cited if f.quote), key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(quote)}(?!\w)", " ", text, flags=re.IGNORECASE)
+    return text
 
 
-def _unquoted(pattern: re.Pattern, text: str, labels: str) -> list[str]:
-    return [m.group() for m in pattern.finditer(text) if not _in_labels(m.group(), labels)]
-
-
-def _numbers(text: str) -> list[float]:
-    return [float(n) for n in NUMBER.findall(GAS_NAMES.sub(" ", text))]
+def _unit(written: str) -> str:
+    """The fact unit that a written unit stands for."""
+    written = written.lower()
+    if "min" in written or written == "bpm":
+        return "/min"
+    if written.startswith(("%", "per")):
+        return "%"
+    scale = re.sub(r"°|degrees?", "", written).strip()
+    return "[degF]" if scale.startswith("f") else "Cel"
 
 
 def _check_claim(number: int, claim: Claim, facts: dict[str, Fact]) -> Iterable[Failure]:
@@ -119,33 +135,41 @@ def _check_claim(number: int, claim: Claim, facts: dict[str, Fact]) -> Iterable[
         return Failure(check, f"claim {number}: {message}")
 
     cited = [facts[i] for i in claim.fact_ids if i in facts]
-    labels = " ".join(fact.label for fact in cited).lower()
-    text = claim.text
+    text = _without_quotes(claim.text, cited)
 
+    if odd := sorted(set(text) - PLAIN):
+        names = ", ".join(f"U+{ord(c):04X}" for c in odd)
+        yield fail("V1", f"unsupported characters {names}")
+    if LINK.search(text):
+        yield fail("V1", "links are not allowed")
     if not claim.fact_ids:
         yield fail("V2", "cites no fact")
     if unknown := [i for i in claim.fact_ids if i not in facts]:
         yield fail("V3", f"cites facts that do not exist: {', '.join(unknown)}")
 
-    supported = [f.value for f in cited if isinstance(f.value, int | float)]
-    supported += [n for f in cited for n in _numbers(f.label)]
-    for value in _numbers(text):
-        if not any(abs(value - known) <= TOLERANCE + 1e-9 for known in supported):
-            yield fail("V4", f"the number {value:g} is not in the cited facts")
-    for word in _unquoted(NUMBER_WORDS, text, labels):
-        yield fail("V4", f"write numbers as digits copied from facts, not '{word}'")
+    known = [(f.value, f.unit) for f in cited if isinstance(f.value, int | float)]
+    plain = GAS_NAMES.sub(" ", text)
+    for digits, written in NUMBER.findall(plain):
+        value, unit = float(digits), _unit(written) if written else None
+        if not any(abs(value - v) <= TOLERANCE + 1e-9 and unit in (None, u) for v, u in known):
+            shown = f"{value:g} {written}".strip()
+            yield fail("V4", f"the number {shown} is not in the cited facts")
+    if MINUS.search(plain):
+        yield fail("V4", "write a change with a direction word, not a minus sign")
+    for match in NUMBER_WORDS.finditer(text):
+        yield fail("V4", f"write numbers as digits copied from facts, not '{match.group()}'")
 
-    plain = NOT_DIRECTIONS.sub(" ", text)
+    directed = NOT_DIRECTIONS.sub(" ", text)
     for direction, pattern in DIRECTIONS.items():
         if any(f.direction == direction for f in cited):
             continue
-        for word in _unquoted(pattern, plain, labels):
-            yield fail("V5", f"'{word}' is not the direction of any cited fact")
+        for match in pattern.finditer(directed):
+            yield fail("V5", f"'{match.group()}' is not the direction of any cited fact")
 
-    for word in _unquoted(CLINICAL_LANGUAGE, text, labels):
-        yield fail("V6", f"diagnostic or treatment language: '{word}'")
-    for word in _unquoted(REASSURANCE_OR_NEGATION, text, labels):
-        yield fail("V9", f"reassurance or negation: '{word}'")
+    for match in CLINICAL_LANGUAGE.finditer(text):
+        yield fail("V6", f"diagnostic or treatment language: '{match.group()}'")
+    for match in REASSURANCE_OR_NEGATION.finditer(text):
+        yield fail("V9", f"reassurance or negation: '{match.group()}'")
 
 
 def verify(output: str, facts: Iterable[Fact]) -> tuple[Draft | None, tuple[Failure, ...]]:
@@ -160,15 +184,6 @@ def verify(output: str, facts: Iterable[Fact]) -> tuple[Draft | None, tuple[Fail
 
     failures = []
     for number, claim in enumerate(draft.claims, 1):
-        quoted = set("".join(by_id[i].label for i in claim.fact_ids if i in by_id))
-        odd = sorted(
-            c
-            for c in set(claim.text) - PLAIN
-            if c not in quoted or unicodedata.category(c)[0] in "CZ"
-        )
-        if odd:
-            names = ", ".join(f"U+{ord(c):04X}" for c in odd)
-            failures.append(Failure("V1", f"claim {number}: unsupported characters {names}"))
         failures += _check_claim(number, claim, by_id)
     for check in draft.suggested_checks:
         if check not in ALLOWED_CHECKS:

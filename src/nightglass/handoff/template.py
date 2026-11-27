@@ -6,7 +6,7 @@ It goes through the same verifier as a model draft.
 import json
 
 from nightglass.facts import Fact
-from nightglass.handoff.verify import MAX_CLAIM_CHARS, PLAIN
+from nightglass.handoff.verify import MAX_CLAIM_CHARS
 
 
 def _comparison(facts: dict[str, Fact], prefix: str, name: str, unit: str) -> tuple[str, list]:
@@ -50,8 +50,8 @@ def _chart(facts: dict[str, Fact]) -> tuple[str, list] | None:
     if "F_NOTE_1" in facts:
         parts.append(("A chart note is on file for review.", "F_NOTE_1"))
     for fact in facts.values():
-        if fact.id.startswith("F_CONDITION_") and set(fact.label) <= PLAIN:
-            parts.append((f"{fact.label.rstrip('.')}.", fact.id))
+        if fact.id.startswith("F_CONDITION_"):
+            parts.append((f"{fact.label}.", fact.id))
     text, ids = "", []
     for sentence, fact_id in parts:
         longer = f"{text} {sentence}".strip()

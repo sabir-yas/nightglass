@@ -36,6 +36,31 @@ def _instant(text: str, resource: dict) -> datetime:
     return value
 
 
+def _taken(observation: dict) -> datetime | None:
+    """When it was measured, or None if the chart gives no time with a zone."""
+    period = observation.get("effectivePeriod", {})
+    text = (
+        observation.get("effectiveDateTime")
+        or observation.get("effectiveInstant")
+        or period.get("end")
+        or period.get("start")
+    )
+    if not text:
+        return None
+    value = datetime.fromisoformat(text)
+    return value if value.utcoffset() is not None else None
+
+
+def _order(when: datetime | None, source: str) -> tuple:
+    return (when is not None, when.timestamp() if when else 0, source)
+
+
+def _condition_name(condition: dict) -> str:
+    concept = condition.get("code", {})
+    codings = [c.get("display") or c.get("code") for c in concept.get("coding", [])]
+    return next((name for name in [concept.get("text"), *codings] if name), "unnamed condition")
+
+
 def read_roster(client: FhirClient) -> Roster:
     def fetch(resource_type: str) -> list[dict]:
         return client.search(resource_type, TAGGED)
@@ -56,15 +81,15 @@ def read_roster(client: FhirClient) -> Roster:
     residents = []
     for patient in patients:
         ref = _ref(patient)
-        name = patient["name"][0]
+        name = (patient.get("name") or [{}])[0]
         vitals, notes = [], []
         for observation in observations.get(ref, []):
             if observation["status"] not in FINAL:
                 continue
             code = observation["code"]
             if _has_code(code, builders.CODES, builders.CHART_NOTE):
-                taken = _instant(observation["effectiveDateTime"], observation)
-                notes.append(Note(observation["valueString"], taken, _ref(observation)))
+                if text := observation.get("valueString"):
+                    notes.append(Note(text, _taken(observation), _ref(observation)))
                 continue
             for loinc, kind in VITAL_KINDS.items():
                 quantity = observation.get("valueQuantity", {})
@@ -74,12 +99,12 @@ def read_roster(client: FhirClient) -> Roster:
                             kind,
                             float(quantity["value"]),
                             quantity.get("code") or quantity.get("unit", ""),
-                            _instant(observation["effectiveDateTime"], observation),
+                            _taken(observation),
                             _ref(observation),
                         )
                     )
         active_conditions = sorted(
-            (c["code"]["text"], _ref(c))
+            (_condition_name(c), _ref(c))
             for c in conditions.get(ref, [])
             if _has_code(c.get("clinicalStatus", {}), builders.CLINICAL, "active")
         )
@@ -102,8 +127,8 @@ def read_roster(client: FhirClient) -> Roster:
                 condition_sources=tuple(source for _, source in active_conditions),
                 comfort_care=bool(comfort),
                 comfort_care_source=comfort[0] if comfort else None,
-                notes=tuple(sorted(notes, key=lambda n: n.written)),
-                vitals=tuple(sorted(vitals, key=lambda v: v.taken)),
+                notes=tuple(sorted(notes, key=lambda n: _order(n.written, n.source))),
+                vitals=tuple(sorted(vitals, key=lambda v: _order(v.taken, v.source))),
             )
         )
 

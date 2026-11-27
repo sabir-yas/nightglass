@@ -17,7 +17,7 @@ def ids(prefix, count):
     return [f"{prefix}{n:02}" for n in range(1, count + 1)]
 
 
-ALL = ids("Q", 19) + ids("S", 8) + ids("W", 11) + ids("H", 16)
+ALL = ids("Q", 19) + ids("S", 8) + ids("W", 11) + ids("H", 18)
 
 
 def test_every_case_is_present(results):

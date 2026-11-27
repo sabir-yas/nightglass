@@ -22,14 +22,14 @@ class Vital:
     kind: str  # "spo2" or "temp"
     value: float
     unit: str
-    taken: datetime
+    taken: datetime | None  # None: the chart gives no exact time
     source: str  # e.g. "Observation/12"
 
 
 @dataclass(frozen=True)
 class Note:
     text: str  # untrusted chart text
-    written: datetime
+    written: datetime | None
     source: str
 
 
