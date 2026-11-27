@@ -42,7 +42,7 @@ def outcomes(result):
 def test_quality_outcomes():
     result = assessed()
     assert outcomes(result) == EXPECTED
-    assert result.skipped == () and result.unmatched_mrns == ()
+    assert result.skipped == () and result.unmatched == ()
 
 
 def test_one_device_never_reports_two_residents_in_the_same_minute():

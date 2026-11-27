@@ -2,6 +2,7 @@
 
 import json
 import random
+from dataclasses import replace
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -37,6 +38,8 @@ def _mirrored(rng: random.Random, count: int, centre: int, spread: int) -> list[
 def night_readings(
     rng: random.Random, night: Night, morning: date, tz: ZoneInfo, device: str, mrn: str
 ) -> list[Reading]:
+    device = night.reading_device or device
+    mrn = night.reading_mrn or mrn
     start, end = nights.window(morning, tz)
     total = nights.minutes(start, end)
     present = round(night.coverage * total)
@@ -79,6 +82,9 @@ def night_readings(
         stamp = (start + timedelta(minutes=offset)).astimezone(tz)
         readings.append(Reading(device, mrn, stamp.isoformat(), rr, movement))
 
+    for original in readings[: night.conflicting_minutes]:
+        readings.append(replace(original, rr=round(original.rr + 5, 1)))
+
     for i in range(night.future_rows):
         stamp = datetime.combine(morning, AS_OF_LOCAL, tz) + timedelta(minutes=i + 1)
         readings.append(Reading(device, mrn, stamp.isoformat(), night.rr, night.motion))
@@ -88,7 +94,8 @@ def night_readings(
 def readings_for(scenario: Scenario, resident: Resident, tz: ZoneInfo) -> list[Reading]:
     readings = []
     for nights_ago in range(resident.prior_nights, -1, -1):
-        morning = scenario.morning - timedelta(days=nights_ago)
+        age = nights_ago + (resident.gap_nights if nights_ago else 0)
+        morning = scenario.morning - timedelta(days=age)
         # String seeds are hashed deterministically, so each night is stable on its own.
         rng = random.Random(f"{scenario.seed}:{resident.id}:{morning}")
         device = resident.earlier_device if nights_ago else None

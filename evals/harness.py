@@ -13,7 +13,7 @@ from nightglass.fhir.client import FhirClient
 from nightglass.fhir.fake import FakeFhir
 from nightglass.fhir.loader import load
 from nightglass.fhir.reader import read_roster
-from nightglass.quality import Assessment, Status, assess
+from nightglass.quality import Assessment, GateResult, Status, assess
 from nightglass.scoring import score
 from nightglass.synth.generate import as_of_for, readings_for, resources_for
 from nightglass.synth.scenario import Scenario
@@ -48,14 +48,14 @@ def scenario_for(case: dict, site_id: str) -> Scenario:
     )
 
 
-def assess_case(case: dict, site_id: str = "site_a") -> tuple[Assessment, ...]:
+def assess_case(case: dict, site_id: str = "site_a") -> GateResult:
     scenario = scenario_for(case, site_id)
     tz = ZoneInfo(load_site(site_id).timezone)
     with FhirClient("http://fake/fhir", transport=FakeFhir().transport()) as client:
         load(client, resources_for(scenario, tz))
         roster = read_roster(client)
     readings = [r for resident in scenario.residents for r in readings_for(scenario, resident, tz)]
-    return assess(roster, readings, as_of_for(scenario, tz), tz).assessments
+    return assess(roster, readings, as_of_for(scenario, tz), tz)
 
 
 def case_result(assessment: Assessment, site_id: str) -> dict:

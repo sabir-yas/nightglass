@@ -1,11 +1,12 @@
-"""The data quality gate: nightly values, baseline, and checks DQ01-DQ10.
+"""The data quality gate: nightly values, baseline, and checks DQ01-DQ14.
 
 A BLOCKED resident is never scored. Every problem found is reported in plain language
 because that text ends up on the follow-up task.
 """
 
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -25,11 +26,12 @@ RR_RANGE = (4.0, 60.0)
 MAX_IMPLAUSIBLE_PERCENT = 5
 BASELINE_NIGHTS = 7
 MIN_BASELINE_NIGHTS = 3
+BASELINE_MAX_AGE_DAYS = 14
 TEMP_RANGE_C = (30.0, 45.0)
+SPO2_RANGE = (50.0, 100.0)
 VITAL_MAX_AGE = timedelta(hours=24)
 # A prior night with any of these is left out of the baseline.
-UNUSABLE = frozenset({"DQ01", "DQ02", "DQ03", "DQ04", "DQ10"})
-VITAL_NAMES = {"spo2": "oxygen saturation", "temp": "temperature"}
+UNUSABLE = frozenset({"DQ01", "DQ02", "DQ03", "DQ04", "DQ10", "DQ11", "DQ12"})
 
 
 class Status(StrEnum):
@@ -82,10 +84,28 @@ class Assessment:
 
 
 @dataclass(frozen=True)
+class Unmatched:
+    """Tonight's readings whose medical record number matches no patient (DQ14)."""
+
+    mrn: str
+    devices: tuple[str, ...]
+    rows: int
+
+    @property
+    def message(self) -> str:
+        devices = ", ".join(self.devices) or "unknown"
+        return (
+            f"{self.rows} overnight readings from device {devices} carry a medical record "
+            "number that matches no patient."
+        )
+
+
+@dataclass(frozen=True)
 class GateResult:
+    morning: date  # the assessed night ends on this date
     assessments: tuple[Assessment, ...]
     skipped: tuple[Resident, ...]  # discharged, with no readings tonight
-    unmatched_mrns: tuple[str, ...]  # readings that belong to no patient
+    unmatched: tuple[Unmatched, ...]
 
 
 # --- one night ---------------------------------------------------------------------
@@ -141,15 +161,24 @@ def _longest_flat_run(per_minute: dict[datetime, Reading]) -> int:
     return longest
 
 
-def _night(morning: date, rows: _Rows, tz: ZoneInfo) -> Night:
-    per_minute: dict[datetime, Reading] = {}
-    implausible = 0
+def _night(
+    morning: date, rows: _Rows, tz: ZoneInfo, assigned: Callable[[str, datetime], bool]
+) -> Night:
+    seen: dict[datetime, dict[tuple, Reading]] = defaultdict(dict)  # distinct values
+    foreign: set[str] = set()
+    foreign_rows = implausible = 0
     for stamp, reading in sorted(rows.accepted, key=lambda row: row[0]):
+        if not assigned(reading.device_id, stamp):
+            foreign.add(reading.device_id or "unknown")
+            foreign_rows += 1
         if RR_RANGE[0] <= reading.rr <= RR_RANGE[1]:  # False for NaN
-            # ponytail: a repeated minute keeps its first value; add a check if it matters.
-            per_minute.setdefault(stamp.replace(second=0, microsecond=0), reading)
+            motion = reading.motion_index if math.isfinite(reading.motion_index) else None
+            seen[stamp.replace(second=0, microsecond=0)][reading.rr, motion] = reading
         else:
             implausible += 1
+    # An exact repeat is harmless. Two different values for one minute cannot be resolved.
+    per_minute = {m: next(iter(v.values())) for m, v in seen.items() if len(v) == 1}
+    conflicting = len(seen) - len(per_minute)
     coverage = len(per_minute) / nights.minutes(*nights.window(morning, tz))
     received = len(rows.accepted) + rows.rejected
 
@@ -171,6 +200,16 @@ def _night(morning: date, rows: _Rows, tz: ZoneInfo) -> Night:
     if rows.rejected:
         message = f"{rows.rejected} readings had a missing time zone or a future time."
         checks.append(Check("DQ10", Status.DEGRADED, message))
+    if foreign_rows:
+        devices = ", ".join(sorted(foreign))
+        message = (
+            f"{foreign_rows} readings came from device {devices}, which was not assigned "
+            "to this resident at that time."
+        )
+        checks.append(Check("DQ11", Status.BLOCKED, message))
+    if conflicting:
+        message = f"{conflicting} minutes had two different readings and were left out."
+        checks.append(Check("DQ12", Status.DEGRADED, message))
 
     rr = motion = None
     if per_minute:
@@ -180,8 +219,12 @@ def _night(morning: date, rows: _Rows, tz: ZoneInfo) -> Night:
     return Night(morning, rr, motion, coverage, len(per_minute), tuple(checks))
 
 
-def _baseline(history: tuple[Night, ...]) -> Baseline | None:
-    usable = [night for night in history if night.usable_for_baseline][:BASELINE_NIGHTS]
+def _baseline(history: tuple[Night, ...], tonight: date) -> Baseline | None:
+    usable = [
+        night
+        for night in history
+        if night.usable_for_baseline and (tonight - night.morning).days <= BASELINE_MAX_AGE_DAYS
+    ][:BASELINE_NIGHTS]
     if len(usable) < MIN_BASELINE_NIGHTS:
         return None
     moves = [night.motion for night in usable if night.motion is not None]
@@ -204,10 +247,23 @@ def _celsius(vital: Vital) -> float | None:
     return value if TEMP_RANGE_C[0] <= value <= TEMP_RANGE_C[1] else None
 
 
+def _saturation(vital: Vital) -> float | None:
+    """Oxygen saturation in %, or None. Catches fractions such as 0.91."""
+    believable = vital.unit == "%" and SPO2_RANGE[0] <= vital.value <= SPO2_RANGE[1]
+    return vital.value if believable else None
+
+
+# kind: (plain name, check raised when unbelievable, converter, unit after conversion)
+VITALS = {
+    "spo2": ("oxygen saturation", "DQ13", _saturation, "%"),
+    "temp": ("temperature", "DQ05", _celsius, "Cel"),
+}
+
+
 def _vitals(resident: Resident, as_of: datetime) -> tuple[dict[str, Vital], list[Check]]:
     chosen: dict[str, Vital] = {}
     checks: list[Check] = []
-    for kind, name in VITAL_NAMES.items():
+    for kind, (name, check_id, convert, unit) in VITALS.items():
         known = sorted(
             (v for v in resident.vitals if v.kind == kind and v.taken <= as_of),
             key=lambda v: v.taken,
@@ -218,19 +274,15 @@ def _vitals(resident: Resident, as_of: datetime) -> tuple[dict[str, Vital], list
             message = f"The newest {name} is more than 24 hours old and was not used."
             checks.append(Check("DQ09", Status.PASS, message))
         for vital in recent:
-            if kind == "temp":
-                value = _celsius(vital)
-                if value is None:
-                    message = (
-                        f"A temperature of {vital.value} {vital.unit} is not believable "
-                        "and was not used."
-                    )
-                    checks.append(Check("DQ05", Status.DEGRADED, message))
-                    continue  # fall back to an older reading within 24 hours
-                vital = Vital(kind, value, "Cel", vital.taken, vital.source)
-            elif not math.isfinite(vital.value):
-                continue
-            chosen[kind] = vital
+            value = convert(vital)
+            if value is None:
+                message = (
+                    f"The {name} value {vital.value} {vital.unit} is not believable "
+                    "and was not used."
+                )
+                checks.append(Check(check_id, Status.DEGRADED, message))
+                continue  # fall back to an older reading within 24 hours
+            chosen[kind] = Vital(kind, value, unit, vital.taken, vital.source)
             break
     return chosen, checks
 
@@ -292,23 +344,45 @@ def _shared_devices(
 # --- the gate ----------------------------------------------------------------------
 
 
+def _assigned_to(ref: str, assignments: tuple[Assignment, ...]) -> Callable[[str, datetime], bool]:
+    mine = [a for a in assignments if a.resident_ref == ref]
+
+    def assigned(device_id: str, when: datetime) -> bool:
+        return any(
+            a.device_id == device_id.strip()
+            and (a.start is None or a.start <= when)
+            and (a.end is None or when < a.end)
+            for a in mine
+        )
+
+    return assigned
+
+
 def assess(roster: Roster, readings: list[Reading], as_of: datetime, tz: ZoneInfo) -> GateResult:
     tonight_morning = nights.last_completed_morning(as_of, tz)
     by_mrn: dict[str, list[Reading]] = defaultdict(list)
     for reading in readings:
         by_mrn[reading.mrn].append(reading)
 
+    sharing = Counter(resident.mrn for resident in roster.residents)
     measured = {}
     for resident in roster.residents:
-        split = _split(by_mrn.get(resident.mrn, []), as_of, tz)
+        mine = by_mrn.get(resident.mrn, [])
+        if sharing[resident.mrn] > 1:
+            # The record number cannot say whose readings these are. The device can.
+            devices = {a.device_id for a in roster.assignments if a.resident_ref == resident.ref}
+            mine = [r for r in mine if r.device_id.strip() in devices]
+        split = _split(mine, as_of, tz)
         has_tonight = tonight_morning in split
-        tonight = _night(tonight_morning, split.get(tonight_morning, _Rows([])), tz)
+        assigned = _assigned_to(resident.ref, roster.assignments)
+        tonight = _night(tonight_morning, split.get(tonight_morning, _Rows([])), tz, assigned)
         history = tuple(
-            _night(morning, split[morning], tz)
+            _night(morning, split[morning], tz, assigned)
             for morning in sorted(split, reverse=True)
             if morning < tonight_morning
         )
-        measured[resident.ref] = (has_tonight, tonight, history, _baseline(history))
+        baseline = _baseline(history, tonight_morning)
+        measured[resident.ref] = (has_tonight, tonight, history, baseline)
 
     mornings = {
         ref: {tonight_morning, *(baseline.mornings if baseline else ())}
@@ -330,7 +404,10 @@ def assess(roster: Roster, readings: list[Reading], as_of: datetime, tz: ZoneInf
             message = "Readings arrived for a resident with no active stay."
             checks.append(Check("DQ07", Status.BLOCKED, message))
         if baseline is None:
-            message = "Fewer than 3 earlier nights are usable, so there is no baseline."
+            message = (
+                f"Fewer than {MIN_BASELINE_NIGHTS} usable nights in the last "
+                f"{BASELINE_MAX_AGE_DAYS} days, so there is no baseline."
+            )
             checks.append(Check("DQ08", Status.DEGRADED, message))
         vitals, vital_checks = _vitals(resident, as_of)
         checks += vital_checks
@@ -346,5 +423,10 @@ def assess(roster: Roster, readings: list[Reading], as_of: datetime, tz: ZoneInf
             )
         )
 
-    known = {resident.mrn for resident in roster.residents}
-    return GateResult(tuple(assessments), tuple(skipped), tuple(sorted(set(by_mrn) - known)))
+    unmatched = []
+    for mrn in sorted(set(by_mrn) - {resident.mrn for resident in roster.residents}):
+        if rows := _split(by_mrn[mrn], as_of, tz).get(tonight_morning):
+            devices = tuple(sorted({r.device_id for r in by_mrn[mrn] if r.device_id}))
+            count = len(rows.accepted) + rows.rejected
+            unmatched.append(Unmatched(mrn, devices, count))
+    return GateResult(tonight_morning, tuple(assessments), tuple(skipped), tuple(unmatched))

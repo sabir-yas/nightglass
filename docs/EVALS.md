@@ -28,6 +28,18 @@ previous night equal to baseline.
 | Q13 | only SpO2 is 88, 30 h old | PASS, DQ09 note, score 0 |
 | Q14 | 5 rows timestamped after as_of | DEGRADED, DQ10, rows dropped |
 
+### Added cases: quality
+Written after the cases above, to cover gaps in the first spec. No earlier expected
+value changed.
+
+| ID | Input | Expected |
+|---|---|---|
+| Q15 | tonight's readings come from an unassigned device | BLOCKED, DQ11, data-quality task, no LLM call |
+| Q16 | 30 minutes sent twice with different rates | DEGRADED, DQ12, 450 rows used |
+| Q17 | SpO2 0.91 `%` | DEGRADED, DQ13, value unused, score 0 |
+| Q18 | all earlier nights over 14 days old, tonight 21.0 | DEGRADED, DQ08, score 0, none |
+| Q19 | tonight's readings carry an unknown MRN | resident BLOCKED, DQ01; one unmatched group; data-quality task; no LLM call |
+
 ### Scoring
 | ID | Input | Expected |
 |---|---|---|

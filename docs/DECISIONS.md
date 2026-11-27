@@ -53,12 +53,22 @@
   labels, so a note cannot whitelist a diagnosis or a number. Condition names are in
   labels, as the spec intends.
 
-## Known gaps in the spec
+## Gaps found after the first spec, now covered
 
-Not covered by DQ01-DQ10. Each would need a rule before real use.
+- **DQ11 unassigned device.** Scoring one person on another's breathing is the worst
+  failure this pipeline could have, so it blocks.
+- **DQ12 conflicting minutes** are dropped rather than picking one. Exact repeats are
+  harmless and ignored.
+- **DQ13 saturation range is 50-100.** Wide on purpose: a truly low value must never be
+  thrown away as noise. The check is aimed at fractions and wrong units.
+- **Baselines expire after 14 days.** A "usual" from last month may not be usual now.
+- **DQ14 unmatched readings** raise a task with no patient, so someone is told.
+- **Shared record numbers** are separated by device assignment, so DQ06 is not buried
+  under the mixed-data checks it causes.
 
-- Readings from a device not assigned to that resident are accepted.
-- Two different values for the same minute are not reported; the first is kept.
-- Oxygen saturation has no plausibility range or unit check.
-- A baseline can be arbitrarily old after a long absence of data.
-- Readings whose MRN matches no patient are listed by the gate but raise no task.
+## Still not covered
+
+- A DQ05 or DQ13 warning on a resident whose score needs no task appears only in the run
+  report.
+- A device assigned correctly in the system but physically on the wrong bed looks valid.
+- Slow sensor drift across weeks would move the baseline with it.

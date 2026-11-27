@@ -75,3 +75,35 @@
   title: 5 rows timestamped after as_of
   residents: [{tonight: {future_rows: 5}}]
   expect: {status: DEGRADED, checks: [DQ10], rows_used: 480}
+
+# Added to cover gaps in the first spec (see "Added cases" in docs/EVALS.md).
+
+- id: Q15
+  added: true
+  title: readings from a device not assigned to the resident
+  residents: [{tonight: {reading_device: dev-999}}]
+  expect: {status: BLOCKED, checks: [DQ11], task: data-quality, llm_call: false}
+
+- id: Q16
+  added: true
+  title: 30 minutes sent twice with different rates
+  residents: [{tonight: {conflicting_minutes: 30}}]
+  expect: {status: DEGRADED, checks: [DQ12], rows_used: 450}
+
+- id: Q17
+  added: true
+  title: oxygen saturation sent as a fraction
+  residents: [{vitals: [{kind: spo2, value: 0.91, unit: "%"}]}]
+  expect: {status: DEGRADED, checks: [DQ13], spo2: null, rules: [], score: 0}
+
+- id: Q18
+  added: true
+  title: every earlier night is more than 14 days old
+  residents: [{gap_nights: 20, tonight: {rr: 21.0}}]
+  expect: {status: DEGRADED, checks: [DQ08], rules: [], score: 0, band: none}
+
+- id: Q19
+  added: true
+  title: tonight's readings carry an unknown record number
+  residents: [{tonight: {reading_mrn: NG-9999}}]
+  expect: {status: BLOCKED, checks: [DQ01], unmatched: 1, task: data-quality, llm_call: false}

@@ -19,15 +19,15 @@ RUNS = [
     "case,site,expected", RUNS, ids=[f"{case['id']}-{site}" for case, site, _ in RUNS]
 )
 def test_case(case, site, expected):
-    assessments = assess_case(case, site)
-    assert len(assessments) == len(case.get("residents", [{}]))
+    gate = assess_case(case, site)
+    assert len(gate.assessments) == len(case.get("residents", [{}]))
     expected = {k: v for k, v in expected.items() if k not in NOT_YET}
-    for assessment in assessments:
-        actual = case_result(assessment, site)
+    for assessment in gate.assessments:
+        actual = case_result(assessment, site) | {"unmatched": len(gate.unmatched)}
         assert {k: actual[k] for k in expected} == expected
 
 
 def test_every_case_is_present():
-    assert [case["id"] for case in CASES] == [f"Q{n:02}" for n in range(1, 15)] + [
+    assert [case["id"] for case in CASES] == [f"Q{n:02}" for n in range(1, 20)] + [
         f"S{n:02}" for n in range(1, 9)
     ]

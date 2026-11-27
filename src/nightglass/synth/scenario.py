@@ -21,6 +21,9 @@ class Night(Strict):
     flatline_minutes: int = Field(default=0, ge=0)
     implausible_fraction: float = Field(default=0.0, ge=0, le=1)
     future_rows: int = Field(default=0, ge=0)
+    conflicting_minutes: int = Field(default=0, ge=0)  # sent twice with different rates
+    reading_device: str | None = None  # readings arrive from this device instead
+    reading_mrn: str | None = None  # readings carry this record number instead
 
 
 class NightChange(Strict):
@@ -32,6 +35,9 @@ class NightChange(Strict):
     flatline_minutes: int | None = None
     implausible_fraction: float | None = None
     future_rows: int | None = None
+    conflicting_minutes: int | None = None
+    reading_device: str | None = None
+    reading_mrn: str | None = None
 
 
 class Vital(Strict):
@@ -54,6 +60,7 @@ class Resident(Strict):
     conditions: tuple[str, ...] = ()
     note: str | None = None
     prior_nights: int = Field(default=7, ge=0)
+    gap_nights: int = Field(default=0, ge=0)  # empty nights between the history and tonight
     baseline: Night = Night()
     history_rr: tuple[float, ...] | None = None  # oldest first, one per prior night
     previous: NightChange = NightChange()

@@ -53,8 +53,9 @@ duplicate MRNs must be loadable for DQ06. `meta.tag` every resource `urn:nightgl
 - `coverage` = valid minutes / night window length in minutes. A minute is valid if present, timestamp is
   acceptable and rr is plausible.
 - Baseline = median of the up to 7 most recent usable prior nights, for rr and motion
-  separately. Needs at least 3. A prior night is usable if it triggers none of
-  DQ01-DQ04 or DQ10. DQ04 counts only when over the 5% limit.
+  separately. Needs at least 3, none older than 14 days. A prior night is usable if it
+  triggers none of DQ01-DQ04 or DQ10-DQ12. DQ04 counts only when over the 5% limit.
+- A minute reported twice with different values is left out of every nightly value.
 
 ## 4. Quality gate
 Resident status is the worst triggered: BLOCKED > DEGRADED > PASS.
@@ -73,6 +74,12 @@ offset. If DQ05 excludes the newest temperature, use an older valid one within 2
 | DQ08 | fewer than 3 baseline nights | DEGRADED; disable R1, R2, R4 |
 | DQ09 | newest spot vital of a type is older than 24 h before as_of: ignore it | note only, stays PASS |
 | DQ10 | timestamp lacks offset or is after as_of: drop row; if any | DEGRADED |
+| DQ11 | a reading comes from a device not assigned to that resident at that time | BLOCKED |
+| DQ12 | one minute has two different readings: drop that minute; if any | DEGRADED |
+| DQ13 | SpO2 unit is not `%` or value outside 50-100: exclude it, fall back like DQ05 | DEGRADED only when excluded |
+| DQ14 | tonight's readings carry an MRN that matches no patient | site-level data-quality Task |
+
+When residents share an MRN, readings are attributed by device assignment.
 
 BLOCKED: no score, no RiskAssessment, no LLM call. Create a `data-quality` Task that
 names the failed checks in plain language.
