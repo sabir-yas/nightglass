@@ -1,0 +1,16 @@
+site_id: site_b
+display_name: "Demo Facility B"
+timezone: "America/Denver"
+thresholds:
+  rr_delta: 3.0
+  rr_absolute: 22.0
+  motion_ratio: 0.5
+  spo2_low: 92
+  temp_high_c: 37.8
+  watch_at: 2
+  escalate_at: 4
+routing:
+  escalate: {owner: "Nursing Supervisor", priority: urgent}
+  watch: {owner: "Charge Nurse", priority: routine}
+  comfort_care: {owner: "Social Services", priority: routine}
+  data_quality: {owner: "Charge Nurse", priority: routine}

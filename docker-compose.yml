@@ -1,0 +1,6 @@
+services:
+  fhir:
+    image: hapiproject/hapi:v8.12.0-2
+    ports:
+      # Localhost only: this server has no authentication.
+      - "127.0.0.1:8080:8080"
