@@ -9,6 +9,7 @@ description = "Demo pipeline: synthetic overnight data to a checked nurse follow
 requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
+    "anthropic>=1",
     "httpx>=0.27",
     "pydantic>=2.7",
     "PyYAML>=6",

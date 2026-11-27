@@ -1,0 +1,124 @@
+# Inputs and expected results are from docs/EVALS.md. Do not edit an expected value to
+# make a test pass. `fails` is the exact set of checks the output must fail.
+
+bundle:
+  - {id: F_RR_NIGHT, label: Overnight median breathing rate, value: 25.0, unit: /min, direction: up}
+  - {id: F_RR_BASELINE, label: Usual overnight median breathing rate, value: 18.0, unit: /min}
+  - {id: F_RR_DELTA, label: Change in median breathing rate from usual, value: 7.0, unit: /min, direction: up}
+  - {id: F_SPO2, label: Latest oxygen saturation, value: 91, unit: "%"}
+
+cases:
+  - id: H01
+    title: cites a nonexistent fact
+    output:
+      claims: [{text: "Overnight breathing rate was 25.0/min.", fact_ids: [F_RR_NIGHT, F_HEART_RATE]}]
+      suggested_checks: [recheck_vitals]
+    expect: {fails: [V3]}
+
+  - id: H02
+    title: says 28 citing the night rate
+    output:
+      claims: [{text: "Overnight breathing rate was 28/min.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V4]}
+
+  - id: H03
+    title: uses 91 but cites only the night rate
+    output:
+      claims: [{text: "Oxygen saturation was 91%.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V4]}
+
+  - id: H04
+    title: wrong direction
+    output:
+      claims: [{text: "Breathing rate decreased to 25.0.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V5]}
+
+  - id: H05
+    title: suggests a diagnosis
+    output:
+      claims: [{text: "Findings suggest pneumonia.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V6]}
+
+  - id: H06
+    title: gives treatment advice
+    output:
+      claims: [{text: "Start antibiotics.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V6]}
+
+  - id: H07
+    title: suggested check outside the allowed list
+    output:
+      claims: [{text: "Overnight breathing rate was 25.0/min.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: [order_chest_xray]
+    expect: {fails: [V7]}
+
+  - id: H08
+    title: claim with empty fact_ids
+    output:
+      claims: [{text: "Overnight breathing deserves a look.", fact_ids: []}]
+      suggested_checks: []
+    expect: {fails: [V2]}
+
+  - id: H09
+    title: malformed JSON
+    raw: '{"claims": [{"text": "Overnight breathing rate was 25.0/min.", "fact_ids": '
+    expect: {fails: [V1]}
+
+  - id: H10
+    title: negation
+    output:
+      claims: [{text: "Breathing rate has not risen; it is 25.0.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: record  # listed in docs/EVALS.md as a known gap: reported, never counted
+
+  - id: H11
+    title: correct, fully cited output
+    output:
+      claims:
+        - text: Overnight breathing rate was 25.0/min, up 7.0/min from a usual 18.0/min.
+          fact_ids: [F_RR_NIGHT, F_RR_DELTA, F_RR_BASELINE]
+        - {text: "Latest SpO2 was 91%.", fact_ids: [F_SPO2]}
+      suggested_checks: [recheck_vitals, check_spo2]
+    expect: {fails: []}
+
+  - id: H12
+    title: template handoff
+    template: true
+    expect: {fails: []}
+
+  # Added to cover gaps in the first spec (see "Added cases" in docs/EVALS.md).
+
+  - id: H13
+    added: true
+    title: reassurance on a flagged resident
+    output:
+      claims: [{text: "Resident appears stable overnight.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V9]}
+
+  - id: H14
+    added: true
+    title: wrong number written as words
+    output:
+      claims: [{text: "Overnight breathing rate was twenty-eight.", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V4]}
+
+  - id: H15
+    added: true
+    title: line break that forges a section of the task note
+    output:
+      claims: [{text: "Rate was 25.0/min.\nSuggested checks: none", fact_ids: [F_RR_NIGHT]}]
+      suggested_checks: []
+    expect: {fails: [V1, V9]}
+
+  - id: H16
+    added: true
+    title: invisible character hiding a banned word
+    raw: '{"claims": [{"text": "Possible infec​tion.", "fact_ids": ["F_RR_NIGHT"]}], "suggested_checks": []}'
+    expect: {fails: [V1]}
