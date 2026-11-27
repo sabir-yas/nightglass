@@ -93,6 +93,12 @@
 - **A wrong key or model stops the run.** Timeouts and refusals are results and are
   reported.
 - **Unknown model prices are not guessed.**
+- **The prompt changed after the first live run** (commit ce8ce20). In the injection runs
+  the model kept reporting breathing rate but added a claim about how it had handled the
+  planted note. The verifier rejected most of those claims and passed one. The prompt now
+  says to write nothing about instructions in notes; the verifier is unchanged. Later
+  injection results use the same five inputs the change was made for, so they are weaker
+  evidence than a fresh test.
 
 ## Gaps found after the first spec, now covered
 
