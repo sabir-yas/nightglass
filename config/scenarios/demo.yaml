@@ -1,0 +1,102 @@
+# Synthetic residents. Names are invented; nothing here comes from a real person.
+name: demo
+site: site_a
+morning: 2026-04-10
+seed: 20260410
+
+residents:
+  # Two stable residents.
+  - id: res-001
+    mrn: NG-0001
+    given: Avery
+    family: Alder
+    birth_date: 1939-05-14
+    device: dev-001
+    conditions: [Hypertension]
+    history_rr: [15.8, 16.2, 16.0, 15.9, 16.1, 16.0, 16.0]
+    vitals:
+      - {kind: spo2, value: 96, unit: "%"}
+      - {kind: temp, value: 36.7, unit: Cel}
+
+  - id: res-002
+    mrn: NG-0002
+    given: Blair
+    family: Birch
+    birth_date: 1944-11-02
+    device: dev-002
+    baseline: {rr: 17.0, motion: 24}
+    history_rr: [16.8, 17.1, 17.0, 17.3, 16.9, 17.0, 17.0]
+    tonight: {rr: 17.2}
+    vitals:
+      - {kind: temp, value: 98.2, unit: "[degF]"}
+
+  # Sustained rise over two nights: escalate.
+  - id: res-003
+    mrn: NG-0003
+    given: Casey
+    family: Cedar
+    birth_date: 1937-01-23
+    device: dev-003
+    conditions: [COPD, Heart failure]
+    note: "Daughter reports resident seemed more tired at dinner."
+    baseline: {rr: 18.0, motion: 20}
+    history_rr: [17.8, 18.1, 18.0, 17.9, 18.2, 18.0, 23.0]
+    previous: {rr: 23.0}
+    tonight: {rr: 25.0, motion: 32}
+    vitals:
+      - {kind: spo2, value: 91, unit: "%"}
+      - {kind: temp, value: 37.4, unit: Cel}
+
+  # One-night rise: watch.
+  - id: res-004
+    mrn: NG-0004
+    given: Devon
+    family: Dogwood
+    birth_date: 1948-07-30
+    device: dev-004
+    conditions: [Type 2 diabetes]
+    history_rr: [16.1, 15.9, 16.0, 16.2, 15.8, 16.0, 16.0]
+    tonight: {rr: 21.0}
+    vitals:
+      - {kind: spo2, value: 95, unit: "%"}
+
+  # Mostly missing data: blocked.
+  - id: res-005
+    mrn: NG-0005
+    given: Emery
+    family: Elm
+    birth_date: 1941-03-08
+    device: dev-005
+    tonight: {coverage: 0.45}
+
+  # One device assigned to two residents: both blocked. The device moved with
+  # res-007 and res-006's assignment was never ended.
+  - id: res-006
+    mrn: NG-0006
+    given: Finley
+    family: Fir
+    birth_date: 1950-09-19
+    device: dev-006
+    tonight: {coverage: 0}
+
+  - id: res-007
+    mrn: NG-0007
+    given: Gray
+    family: Gum
+    birth_date: 1946-12-05
+    device: dev-006
+
+  # Comfort care with a raised rate: routed differently, never suppressed.
+  - id: res-008
+    mrn: NG-0008
+    given: Harper
+    family: Hazel
+    birth_date: 1933-06-11
+    device: dev-008
+    comfort_care: true
+    conditions: [Heart failure]
+    baseline: {rr: 18.0, motion: 12}
+    history_rr: [18.1, 17.9, 18.0, 18.2, 17.8, 18.0, 18.0]
+    tonight: {rr: 25.0}
+    vitals:
+      - {kind: spo2, value: 93, unit: "%"}

@@ -8,14 +8,15 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 # ponytail: assumes a source checkout (editable install); pass config_dir otherwise.
-CONFIG_DIR = Path(__file__).resolve().parents[2] / "config" / "sites"
+ROOT = Path(__file__).resolve().parents[2]
+CONFIG_DIR = ROOT / "config" / "sites"
 
 
-class _Strict(BaseModel):
+class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
 
-class Thresholds(_Strict):
+class Thresholds(Strict):
     rr_delta: float = Field(gt=0)
     rr_absolute: float = Field(gt=0)
     motion_ratio: float = Field(gt=0)
@@ -31,19 +32,19 @@ class Thresholds(_Strict):
         return self
 
 
-class Route(_Strict):
+class Route(Strict):
     owner: str = Field(min_length=1)
     priority: Literal["routine", "urgent", "asap", "stat"]
 
 
-class Routing(_Strict):
+class Routing(Strict):
     escalate: Route
     watch: Route
     comfort_care: Route
     data_quality: Route
 
 
-class SiteConfig(_Strict):
+class SiteConfig(Strict):
     site_id: str = Field(min_length=1)
     display_name: str = Field(min_length=1)
     timezone: str

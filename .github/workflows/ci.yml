@@ -24,3 +24,23 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+
+  fhir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: docker compose up -d
+      - name: Wait for HAPI
+        run: >
+          curl -sf -o /dev/null --retry 60 --retry-delay 3 --retry-all-errors
+          --retry-max-time 300 http://localhost:8080/fhir/metadata
+      - run: pytest -m integration
+      - run: nightglass generate --scenario demo
+      - run: nightglass load --scenario demo
+      - if: failure()
+        run: docker compose logs --tail 200
