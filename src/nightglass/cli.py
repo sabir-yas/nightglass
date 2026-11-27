@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import typer
 
-from nightglass import pipeline
+from nightglass import history, pipeline
 from nightglass.config import ROOT, load_site
 from nightglass.fhir.client import FhirClient, FhirError
 from nightglass.fhir.loader import load as load_resources
@@ -226,6 +226,14 @@ def evaluate(
     typer.echo(f"report: {path}")
     if any(result.passed is False for result in results):
         raise typer.Exit(1)
+
+
+@app.command("history")
+def show_history(
+    runs: Annotated[Path, typer.Option(help="Folder of run reports.")] = RUNS_DIR,
+):
+    """Answer the questions in sql/ from the saved run reports."""
+    typer.echo(history.answers(runs))
 
 
 if __name__ == "__main__":
