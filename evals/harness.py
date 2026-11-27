@@ -1,6 +1,6 @@
 """Run one deterministic case through the real path, offline.
 
-Scenario -> generated resources -> fake FHIR server -> reader -> quality gate.
+Scenario -> generated resources -> fake FHIR server -> reader -> quality gate -> scoring.
 """
 
 from pathlib import Path
@@ -13,7 +13,8 @@ from nightglass.fhir.client import FhirClient
 from nightglass.fhir.fake import FakeFhir
 from nightglass.fhir.loader import load
 from nightglass.fhir.reader import read_roster
-from nightglass.quality import Assessment, assess
+from nightglass.quality import Assessment, Status, assess
+from nightglass.scoring import score
 from nightglass.synth.generate import as_of_for, readings_for, resources_for
 from nightglass.synth.scenario import Scenario
 
@@ -57,14 +58,25 @@ def assess_case(case: dict, site_id: str = "site_a") -> tuple[Assessment, ...]:
     return assess(roster, readings, as_of_for(scenario, tz), tz).assessments
 
 
-def gate_result(assessment: Assessment) -> dict:
-    """What a case may expect from the gate, under the names the case files use."""
+def case_result(assessment: Assessment, site_id: str) -> dict:
+    """Everything a case may expect, under the names the case files use."""
     temp, spo2 = assessment.vitals.get("temp"), assessment.vitals.get("spo2")
-    return {
+    result = {
         "status": str(assessment.status),
         "checks": [check.id for check in assessment.checks],
         "coverage": assessment.tonight.coverage,
         "rows_used": assessment.tonight.rows_used,
         "temp_c": temp.value if temp else None,
         "spo2": spo2.value if spo2 else None,
+        "rules": [],
+        "score": None,
+        "band": None,
     }
+    if assessment.status is not Status.BLOCKED:
+        scored = score(assessment, load_site(site_id).thresholds)
+        result |= {
+            "rules": [rule.id for rule in scored.rules],
+            "score": scored.points,
+            "band": str(scored.band),
+        }
+    return result

@@ -38,6 +38,21 @@
 - **Identity matching ignores case and surrounding spaces**, which is stricter.
 - **Motion outside 0-100 is left out of the motion mean** without discarding the minute.
 
+## Scoring and facts (M3)
+
+- **Scoring and fact building refuse blocked residents** by raising, so a later caller
+  cannot score bad data by forgetting to check.
+- **The motion ratio has a tiny tolerance.** Exactly 0.5 can compute as
+  0.49999999999999994.
+- **Deltas are computed from the rounded values shown**, so the numbers in a handoff add
+  up.
+- **Movement facts are included** beside breathing rate, so a claim about R4 can cite
+  them.
+- **The previous night appears whenever it is usable**, not only when R2 fires.
+- **Chart text goes in a note fact's `value`, never its `label`.** The verifier trusts
+  labels, so a note cannot whitelist a diagnosis or a number. Condition names are in
+  labels, as the spec intends.
+
 ## Known gaps in the spec
 
 Not covered by DQ01-DQ10. Each would need a rule before real use.

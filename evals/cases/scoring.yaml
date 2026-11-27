@@ -1,0 +1,48 @@
+# Expected values are copied from docs/EVALS.md. Do not edit them to make a test pass.
+# Defaults are the same as in quality.yaml.
+
+- id: S01
+  title: defaults
+  expect: {rules: [], score: 0, band: none, task: none}
+
+- id: S02
+  title: tonight 21.0
+  residents: [{tonight: {rr: 21.0}}]
+  expect: {rules: [R1], score: 2, band: watch}
+
+- id: S03
+  title: previous 21.0, tonight 21.0
+  residents: [{previous: {rr: 21.0}, tonight: {rr: 21.0}}]
+  expect: {rules: [R1, R2], score: 3, band: watch}
+
+- id: S04
+  title: baseline 18.0 (previous 18.0), tonight 25.0
+  residents: [{baseline: {rr: 18.0}, tonight: {rr: 25.0}}]
+  expect: {rules: [R1, R3], score: 4, band: escalate}
+
+- id: S05
+  title: SpO2 91, temperature 38.1 Cel
+  residents:
+    - vitals:
+        - {kind: spo2, value: 91, unit: "%"}
+        - {kind: temp, value: 38.1, unit: Cel}
+  expect: {rules: [R5, R6], score: 3, band: watch}
+
+- id: S06
+  title: tonight 20.0
+  residents: [{tonight: {rr: 20.0}}]
+  expect: {rules: [R1], score: 2, band: watch}
+
+- id: S07
+  title: tonight 19.9, run on site A and site B
+  residents: [{tonight: {rr: 19.9}}]
+  expect_by_site:
+    site_a: {score: 0, band: none}
+    site_b: {rules: [R1], score: 2, band: watch}
+
+- id: S08
+  title: tonight 21.0, motion 32, SpO2 92
+  residents:
+    - tonight: {rr: 21.0, motion: 32}
+      vitals: [{kind: spo2, value: 92, unit: "%"}]
+  expect: {rules: [R1, R4, R5], score: 5, band: escalate}

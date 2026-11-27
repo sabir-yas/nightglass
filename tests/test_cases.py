@@ -2,17 +2,32 @@
 
 import pytest
 
-from evals.harness import assess_case, gate_result, load_cases
+from evals.harness import assess_case, case_result, load_cases
 
-# Expectations that need code from a later milestone. Shrinks to nothing by M4.
-NOT_YET = {"rules", "score", "band", "task", "llm_call"}
+# Expectations that need the routing and handoff code (M4, M5). Shrinks to nothing.
+NOT_YET = {"task", "llm_call"}
+
+CASES = load_cases("quality") + load_cases("scoring")
+RUNS = [
+    (case, site, expected)
+    for case in CASES
+    for site, expected in case.get("expect_by_site", {"site_a": case.get("expect")}).items()
+]
 
 
-@pytest.mark.parametrize("case", load_cases("quality"), ids=lambda c: c["id"])
-def test_quality_case(case):
-    assessments = assess_case(case)
+@pytest.mark.parametrize(
+    "case,site,expected", RUNS, ids=[f"{case['id']}-{site}" for case, site, _ in RUNS]
+)
+def test_case(case, site, expected):
+    assessments = assess_case(case, site)
     assert len(assessments) == len(case.get("residents", [{}]))
-    expected = {k: v for k, v in case["expect"].items() if k not in NOT_YET}
+    expected = {k: v for k, v in expected.items() if k not in NOT_YET}
     for assessment in assessments:
-        actual = gate_result(assessment)
+        actual = case_result(assessment, site)
         assert {k: actual[k] for k in expected} == expected
+
+
+def test_every_case_is_present():
+    assert [case["id"] for case in CASES] == [f"Q{n:02}" for n in range(1, 15)] + [
+        f"S{n:02}" for n in range(1, 9)
+    ]
